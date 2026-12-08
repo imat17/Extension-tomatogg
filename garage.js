@@ -2,6 +2,7 @@ const batchSize = 20;
 const search = document.getElementById("garage-search");
 const tierFilter = document.getElementById("garage-tier");
 const typeFilter = document.getElementById("garage-type");
+const classIcons = { Moyen: "MT", Lourd: "HT", Léger: "LT", Chasseur: "TD", Artillerie: "SPG" };
 let tanks = [];
 let limit = batchSize;
 let mode = "WN8";
@@ -54,11 +55,11 @@ function render() {
     header.append(th);
   }
   const query = normalizeName(search.value);
-  const filtered = Boolean(query || tierFilter.value || typeFilter.value);
+  const filtered = Boolean(query || tierFilter.dataset.selected || typeFilter.dataset.selected);
   const sorted = tanks.filter(tank =>
     normalizeName(tank.name).includes(query) &&
-    (!tierFilter.value || tank.tier === tierFilter.value) &&
-    (!typeFilter.value || (types[tank.type] || tank.type) === typeFilter.value)
+    (!tierFilter.dataset.selected || tank.tier === tierFilter.dataset.selected) &&
+    (!typeFilter.dataset.selected || (types[tank.type] || tank.type) === typeFilter.dataset.selected)
   ).sort((a, b) => {
     const x = numeric(a[sort]), y = numeric(b[sort]);
     if (Number.isNaN(x) || Number.isNaN(y)) return Number(Number.isNaN(x)) - Number(Number.isNaN(y));
@@ -112,20 +113,36 @@ export function resetGarage() {
   tanks = [];
   search.value = "";
   search.disabled = true;
-  for (const select of [tierFilter, typeFilter]) {
-    select.value = "";
-    select.disabled = true;
+  for (const group of [tierFilter, typeFilter]) {
+    group.dataset.selected = "";
+    group.replaceChildren();
   }
   document.getElementById("garage-table").replaceChildren();
   document.getElementById("garage-count").textContent = "";
   document.getElementById("garage-more").hidden = true;
 }
 
-function updateOptions(select, values) {
-  const previous = select.value;
-  select.replaceChildren(select.options[0], ...values.map(value => new Option(value, value)));
-  select.value = values.includes(previous) ? previous : "";
-  select.disabled = !values.length;
+function updateButtons(group, values) {
+  if (!values.includes(group.dataset.selected)) group.dataset.selected = "";
+  group.replaceChildren(...values.map(value => {
+    const button = document.createElement("button");
+    button.type = "button";
+    const label = group === tierFilter ? "Rang " + value : value;
+    button.title = label;
+    button.setAttribute("aria-label", label);
+    button.setAttribute("aria-pressed", String(group.dataset.selected === value));
+    const code = group === typeFilter && classIcons[value];
+    if (code) button.append(icon("icons/classes/" + code + ".svg", "", "class-icon"));
+    else button.textContent = value;
+    button.onclick = () => {
+      group.dataset.selected = group.dataset.selected === value ? "" : value;
+      for (const sibling of group.children) {
+        sibling.setAttribute("aria-pressed", String(sibling === button && group.dataset.selected === value));
+      }
+      render();
+    };
+    return button;
+  }));
 }
 
 export function displayGarage(data, ratingMode) {
@@ -133,15 +150,13 @@ export function displayGarage(data, ratingMode) {
   search.disabled = !tanks.length;
   const ranks = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
   const tiers = [...new Set(tanks.map(tank => tank.tier).filter(Boolean))];
-  updateOptions(tierFilter, tiers.sort((a, b) => ranks.indexOf(a) - ranks.indexOf(b)));
+  updateButtons(tierFilter, tiers.sort((a, b) => ranks.indexOf(a) - ranks.indexOf(b)));
   const classes = new Set(tanks.map(tank => types[tank.type] || tank.type).filter(Boolean));
-  updateOptions(typeFilter, [...classes].sort((a, b) => a.localeCompare(b, "fr")));
+  updateButtons(typeFilter, [...classes].sort((a, b) => a.localeCompare(b, "fr")));
   mode = ratingMode;
   render();
 }
 
 search.addEventListener("input", render);
-tierFilter.addEventListener("change", render);
-typeFilter.addEventListener("change", render);
 
 document.getElementById("garage-more").onclick = () => { limit += batchSize; render(); };

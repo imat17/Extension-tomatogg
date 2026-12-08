@@ -126,6 +126,9 @@ dd { margin: 0; font-size: 15px; font-weight: 650; }
 
 #garage-search { width: 100%; margin-bottom: 8px; padding: 7px 10px; font: inherit; color: inherit; background: #23232e; border: 1px solid #484453; border-radius: 6px; }
 
-.garage-filters { display: flex; gap: 12px; margin-bottom: 8px; }
-.garage-filters > div { display: flex; align-items: center; gap: 5px; font-size: 12px; }
-.garage-filters select { padding: 4px 6px; font: inherit; color: inherit; background: #23232e; border: 1px solid #484453; border-radius: 6px; }
+.garage-filters { display: grid; gap: 5px; margin-bottom: 8px; }
+.garage-filters > div { display: grid; grid-template-columns: 35px 1fr; align-items: center; gap: 5px; color: #b6b3c5; font-size: 12px; }
+.garage-filters [role="group"] { display: flex; flex-wrap: wrap; gap: 3px; }
+.garage-filters button { display: grid; place-items: center; min-width: 29px; height: 26px; padding: 2px 5px; }
+.garage-filters button[aria-pressed="true"] { background: #524266; color: white; border-color: #bca3d8; }
+.class-icon { width: 17px; height: 17px; object-fit: contain; }

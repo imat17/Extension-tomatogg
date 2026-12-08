@@ -40,8 +40,8 @@
       <div class="heading"><h2>Mes chars</h2><small>Toute la carrière</small></div>
       <input id="garage-search" type="search" aria-label="Rechercher un char par nom" placeholder="Rechercher un char par nom…" autocomplete="off" disabled>
       <div class="garage-filters">
-        <div><label for="garage-tier">Rang</label> <select id="garage-tier" disabled><option value="">Tous les rangs</option></select></div>
-        <div><label for="garage-type">Type</label> <select id="garage-type" disabled><option value="">Tous les types</option></select></div>
+        <div><span id="tier-label">Rang</span><div id="garage-tier" role="group" aria-labelledby="tier-label"></div></div>
+        <div><span id="type-label">Type</span><div id="garage-type" role="group" aria-labelledby="type-label"></div></div>
       </div>
       <div id="garage-table"></div>
       <p id="garage-count" role="status"></p>
