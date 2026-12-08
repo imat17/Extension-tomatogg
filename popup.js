@@ -190,18 +190,31 @@ function display(data) {
   el("status").textContent = "Relevé le " + new Date(data.time).toLocaleString("fr-FR");
 }
 
-async function refresh(target = 1) {
+const modeButtons = Array.from(document.querySelectorAll("[data-mode]"));
+let mode = (await chrome.storage.local.get("ratingMode")).ratingMode === "WNX" ? "WNX" : "WN8";
+function updateSwitch(busy) {
+  for (const button of modeButtons) {
+    button.disabled = busy;
+    button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
+  }
+}
+
+async function refresh(target = 1, requestedMode = mode) {
+  updateSwitch(true);
   el("refresh").disabled = el("more").disabled = true;
   el("more").textContent = "Chargement…";
   const previous = el("status").textContent;
-  el("status").textContent = "Lecture du profil en arrière-plan…";
+  el("status").textContent = "Chargement des statistiques " + requestedMode + "…";
   try {
-    const result = await chrome.runtime.sendMessage({ type: "readProfile", id: profile.id, name: profile.name, region, target });
+    const result = await chrome.runtime.sendMessage({ type: "readProfile", id: profile.id, name: profile.name, region, target, mode: requestedMode });
     if (!result?.data) throw new Error(result?.error || "Lecture impossible.");
+    await chrome.storage.local.set({ ratingMode: requestedMode });
+    mode = requestedMode;
     display(result.data);
   } catch (error) {
     el("status").textContent = [previous, error.message].filter(Boolean).join(" · ");
   } finally {
+    updateSwitch(false);
     el("refresh").disabled = el("more").disabled = false;
     el("more").textContent = "Charger les batailles suivantes";
   }
@@ -209,8 +222,13 @@ async function refresh(target = 1) {
 el("refresh").addEventListener("click", () => refresh(count || 1));
 el("more").addEventListener("click", () => refresh(count + 1));
 await chrome.storage.local.remove("apiKey");
-const cached = (await chrome.storage.session.get(profile.id))[profile.id];
+for (const button of modeButtons) {
+  button.addEventListener("click", () => {
+    if (button.dataset.mode !== mode) refresh(count || 1, button.dataset.mode);
+  });
+}
+const cacheKey = profile.id + ":" + mode;
+const cached = (await chrome.storage.session.get(cacheKey))[cacheKey];
 if (cached) display(cached);
-const missingRatingColors = cached?.battles.some(battle => battle.rating && !battle.rating.background) ||
-  cached?.session?.tanks.some(tank => !("rating" in tank));
-if (!cached?.profileInfo || missingRatingColors || Date.now() - cached.time > 60000) await refresh(count || 1);
+if (!cached || Date.now() - cached.time > 60000) await refresh(count || 1);
+else updateSwitch(false);

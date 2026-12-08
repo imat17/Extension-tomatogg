@@ -82,3 +82,7 @@ dd { margin: 0; font-size: 15px; font-weight: 650; }
 #profile-info:not(:empty), #resources:not(:empty) { margin-top: 4px; }
 .profile-badge { display: inline-flex; gap: 3px; align-items: center; font-size: 12px; }
 .profile-badge img { width: 18px; height: 18px; object-fit: contain; }
+
+.mode-switch { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid #484453; border-radius: 7px; }
+.mode-switch button { background: transparent; border: 0; padding: 3px 9px; }
+.mode-switch button[aria-pressed="true"] { background: #524266; color: white; }

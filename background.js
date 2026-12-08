@@ -1,5 +1,5 @@
 // Runs in the isolated world of the temporary profile tab. Read the statistics and vehicle thumbnail shown by the site.
-function readPage(expectedUrl, target, clickedAt) {
+function readPage(expectedUrl, target, clickedAt, mode) {
   if (location.href !== expectedUrl) return null;
   const header = document.querySelector('[class*="PlayerStatsHeader__Header"]');
   const profileInfo = [];
@@ -27,6 +27,11 @@ function readPage(expectedUrl, target, clickedAt) {
   }
   const overview = document.querySelector('[class*="OverviewTable__Table"] table');
   const statRows = Array.from(overview?.rows ?? []).filter(row => row.cells[0]?.innerText.trim() !== "Tanks");
+  const currentMode = statRows.find(row => /^WN(?:8|X)$/.test(row.cells[0]?.innerText.trim()))?.cells[0].innerText.trim();
+  if (currentMode && currentMode !== mode) {
+    document.querySelector('button[value="' + mode.toLowerCase() + '"]')?.click();
+    return null;
+  }
   const stats = statRows.map(row => Array.from(row.cells, cell => cell.innerText.trim()));
   const statStyles = statRows.map(row => Array.from(row.cells, cell => {
     const style = getComputedStyle(cell);
@@ -46,7 +51,7 @@ function readPage(expectedUrl, target, clickedAt) {
     const label = container?.textContent.match(/WN(?:8|X)/i)?.[0];
     if (!label) return null;
     const badge = Array.from(container.querySelectorAll("span, div")).find(node =>
-      !node.childElementCount && /^[\d.,\s]+$/.test(node.textContent.trim()) && /\d/.test(node.textContent)
+      !node.childElementCount && /^\d[\d.,\s]*[KM]?$/i.test(node.textContent.trim())
     );
     if (!badge) return null;
     const style = getComputedStyle(badge);
@@ -106,11 +111,14 @@ function readPage(expectedUrl, target, clickedAt) {
   if (/battles are hidden/i.test(pageText)) battleStatus = "Ce joueur a masqué ses batailles.";
   else if (/example battle/i.test(pageText) && !battles.length) battleStatus = "Aucune bataille réelle affichée sur ce profil.";
   else if (/no battles (found|available|to display)/i.test(log?.innerText || "")) battleStatus = "Aucune bataille aléatoire affichée.";
+  const ratings = [...battles.map(battle => battle.rating), ...(session?.tanks ?? []).map(tank => tank.rating)];
+  if (ratings.some(rating => rating && rating.label !== mode) ||
+      session?.metrics.some(metric => /^WN(?:8|X)$/.test(metric.label) && metric.label !== mode)) return null;
   return { profileInfo, stats, statStyles, session, battles, battleStatus, hasMore: Boolean(more), advanced: Boolean(advance) };
 }
 
 const pending = new Map();
-async function capture(url, target) {
+async function capture(url, target, mode) {
   const tab = await chrome.tabs.create({ url, active: false });
   let latest;
   let readySince;
@@ -120,7 +128,7 @@ async function capture(url, target) {
     while (Date.now() < until) {
       const current = await chrome.tabs.get(tab.id);
       if (current.url === url) {
-        const [frame] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readPage, args: [url, target, clickedAt] });
+        const [frame] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readPage, args: [url, target, clickedAt, mode] });
         latest = frame?.result;
         if (latest?.advanced) {
           clickedAt = latest.battles.length;
@@ -154,10 +162,12 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (!/^\d+$/.test(id) || !["EU", "NA", "ASIA"].includes(region) || typeof name !== "string") return;
   const url = "https://tomato.gg/stats/" + encodeURIComponent(name) + "-" + id + "/" + region + "?arenaGui=random";
   const target = Number.isSafeInteger(message.target) && message.target > 0 ? message.target : 1;
-  const key = url + "#" + target;
+  const mode = message.mode;
+  if (!["WN8", "WNX"].includes(mode)) return;
+  const key = url + "#" + mode + "-" + target;
   if (!pending.has(key)) {
-    const task = capture(url, target).then(async data => {
-      await chrome.storage.session.set({ [id]: data });
+    const task = capture(url, target, mode).then(async data => {
+      await chrome.storage.session.set({ [id + ":" + mode]: data });
       return data;
     }).finally(() => pending.delete(key));
     pending.set(key, task);
