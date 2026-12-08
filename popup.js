@@ -252,15 +252,17 @@ const picker = el("profile-picker");
 let profiles = [ownProfile];
 let loadingFavorites = false;
 function updatePicker() {
-  picker.disabled = loadingFavorites || el("refresh").disabled || picker.options.length < 2;
+  picker.disabled = loadingFavorites || el("refresh").disabled;
 }
 
 function renderOptions() {
   picker.replaceChildren(...profiles.map(player => {
     const prefix = player.id === ownProfile.id ? (ownProfile === fallback ? "Profil par défaut" : "Mon profil") + " · " : "";
-    return new Option(prefix + player.name, player.id);
+    const option = element("button", "", prefix + player.name);
+    option.dataset.id = player.id;
+    option.setAttribute("aria-current", String(player.id === profile.id));
+    return option;
   }));
-  picker.value = profile.id;
   updatePicker();
 }
 
@@ -293,10 +295,27 @@ async function loadProfile() {
   else updateSwitch(false);
 }
 
-picker.addEventListener("change", async () => {
-  profile = profiles.find(player => player.id === picker.value) || ownProfile;
-  el("name").textContent = profile.name;
+function closePicker() {
   el("favorites").open = false;
+  el("favorites").querySelector("summary").focus();
+}
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && el("favorites").open) {
+    event.preventDefault();
+    closePicker();
+  }
+});
+document.addEventListener("pointerdown", event => {
+  if (!el("favorites").contains(event.target)) el("favorites").open = false;
+});
+picker.addEventListener("click", async event => {
+  const selected = profiles.find(player => player.id === event.target.dataset.id);
+  if (!selected) return;
+  closePicker();
+  if (selected.id === profile.id) return;
+  profile = selected;
+  renderOptions();
+  el("name").textContent = profile.name;
   showProfile();
   for (const id of ["stats", "statStatus", "battleSummary", "battleStatus", "battles", "status"]) el(id).replaceChildren();
   el("more").hidden = true;
