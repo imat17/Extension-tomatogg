@@ -88,10 +88,10 @@ function battleCard(battle) {
     if (credits > 0) balance.className = "credit-gain";
     if (credits < 0) balance.className = "credit-loss";
   }
-  fields.push(["Crédits nets", balance]);
+  fields.push(["Crédits", balance, "battle-credits"]);
   if (battle.rating) fields.push([battle.rating.label, ratingBadge(battle.rating)]);
-  for (const [label, value] of fields) {
-    const metric = element("dl", "");
+  for (const [label, value, className = ""] of fields) {
+    const metric = element("dl", className);
     const number = element("dd", "");
     number.append(value);
     metric.append(element("dt", "", label), number);

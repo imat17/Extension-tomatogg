@@ -88,5 +88,7 @@ dd { margin: 0; font-size: 15px; font-weight: 650; }
 .mode-switch button[aria-pressed="true"] { background: #524266; color: white; }
 
 .vehicle-slot .map-scenery { object-fit: cover; opacity: .8; z-index: -1; }
+.battle-credits dt { font-size: 9px; }
+.battle-credits dd { font-size: 12px; }
 .credit-gain { color: #88dfb7; }
 .credit-loss { color: #f3a5ab; }
