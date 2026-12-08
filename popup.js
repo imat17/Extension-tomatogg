@@ -60,6 +60,13 @@ function battleCard(battle) {
   if (battle.result === "Victoire") card.classList.add("win");
   if (battle.result === "Défaite") card.classList.add("loss");
   const vehicle = element("div", "vehicle-slot");
+  if (battle.mapImage) {
+    const scenery = element("img", "map-scenery");
+    scenery.alt = "";
+    scenery.src = battle.mapImage;
+    scenery.addEventListener("error", () => scenery.remove(), { once: true });
+    vehicle.append(scenery);
+  }
   if (battle.thumbnail) {
     const image = document.createElement("img");
     image.alt = "";
@@ -73,6 +80,15 @@ function battleCard(battle) {
   identity.append(name, element("div", "map", battle.map), element("small", "result", battle.result));
   card.append(vehicle, identity);
   const fields = [["Dégâts", battle.damage], ["Frags", battle.frags]];
+  const amount = (battle.credits || "").replace(/\s/g, "").replace("−", "-");
+  const credits = /^[+-]?\d+$/.test(amount) ? Number(amount) : null;
+  const balance = element("span", "", "—");
+  if (credits !== null) {
+    balance.textContent = credits.toLocaleString("fr-FR", { signDisplay: "exceptZero" });
+    if (credits > 0) balance.className = "credit-gain";
+    if (credits < 0) balance.className = "credit-loss";
+  }
+  fields.push(["Crédits nets", balance]);
   if (battle.rating) fields.push([battle.rating.label, ratingBadge(battle.rating)]);
   for (const [label, value] of fields) {
     const metric = element("dl", "");
