@@ -54,11 +54,13 @@ tbody tr:nth-child(even) { background: #ffffff06; }
 #battles { display: grid; gap: 6px; }
 .battle {
   --accent: #c1bdce; --tint: #302e39;
-  display: grid; grid-template-columns: 100px minmax(0,1fr) 50px 32px 80px 52px;
+  display: grid; grid-template-columns: 100px minmax(0,1fr) auto;
   align-items: center; gap: 8px; padding: 7px 12px 7px 3px;
   border: 1px solid #373543; border-radius: 9px;
   background: linear-gradient(110deg,var(--tint),#20212a 70%);
 }
+.battle-metrics { display: grid; grid-template-columns: 50px 32px 80px 52px; column-gap: 8px; }
+.battle-metrics dl { display: grid; grid-row: span 2; grid-template-rows: subgrid; align-items: baseline; }
 .win { --accent: #99e4c5; --tint: #253f38; }
 .loss { --accent: #f1a4a5; --tint: #482e36; }
 .vehicle-slot { display: grid; place-items: center; height: 52px; overflow: hidden; border-radius: 6px; isolation: isolate; }

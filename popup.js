@@ -90,13 +90,15 @@ function battleCard(battle) {
   }
   fields.push(["Crédits", balance, "battle-credits"]);
   if (battle.rating) fields.push([battle.rating.label, ratingBadge(battle.rating)]);
+  const metrics = element("div", "battle-metrics");
   for (const [label, value, className = ""] of fields) {
     const metric = element("dl", className);
     const number = element("dd", "");
     number.append(value);
     metric.append(element("dt", "", label), number);
-    card.append(metric);
+    metrics.append(metric);
   }
+  card.append(metrics);
   return card;
 }
 
