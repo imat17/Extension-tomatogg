@@ -242,16 +242,20 @@ function updateSwitch(busy) {
 
 let requestNumber = 0;
 let partialKey = null;
+let renderedGarage = null;
+const garageFreshness = 5 * 60 * 1000;
 
 chrome.runtime.onMessage.addListener(message => {
   if (message.type !== "garageProgress" || message.key !== partialKey) return;
   displayGarage(message, mode);
+  renderedGarage = { key: message.key, time: 0 };
   el("garage-progress").textContent = "Chargement du garage… " + message.tanks.length + " chars lus. Résultats provisoires.";
 });
 
-function showData(data, ratingMode) {
+function showData(data, ratingMode, key) {
   if (view === "summary") return display(data);
   displayGarage(data, ratingMode);
+  renderedGarage = { key, time: data.time };
   el("status").textContent = "Relevé le " + new Date(data.time).toLocaleString("fr-FR");
 }
 
@@ -261,10 +265,19 @@ async function loadProfile({ force = false, target = 1, requestedMode = mode } =
   const region = profile.server === "com" ? "NA" : profile.server.toUpperCase();
   const key = garage ? ["garage", region, profile.id, requestedMode].join(":") : profile.id + ":" + requestedMode;
   partialKey = null;
+  const mounted = garage && renderedGarage?.key === key ? renderedGarage : null;
+  if (mounted?.time && !force && Date.now() - mounted.time < garageFreshness) {
+    el("status").textContent = "Relevé le " + new Date(mounted.time).toLocaleString("fr-FR");
+    el("garage-progress").hidden = true;
+    updateSwitch(false);
+    el("refresh").disabled = el("more").disabled = false;
+    updatePicker();
+    return;
+  }
   updateSwitch(true);
   el("refresh").disabled = el("more").disabled = true;
   updatePicker();
-  el("garage-progress").hidden = !garage;
+  el("garage-progress").hidden = true;
   el("garage-progress").textContent = "Chargement du garage…";
   try {
     const storage = garage ? chrome.storage.local : chrome.storage.session;
@@ -272,18 +285,20 @@ async function loadProfile({ force = false, target = 1, requestedMode = mode } =
     if (request !== requestNumber) return;
     if (cached) {
       mode = requestedMode;
-      showData(cached, mode);
+      if (!mounted || mounted.time !== cached.time) showData(cached, mode, key);
+      else el("status").textContent = "Relevé le " + new Date(cached.time).toLocaleString("fr-FR");
       updateSwitch(true);
     }
-    if (!cached || force || Date.now() - cached.time >= (garage ? 300000 : 60000)) {
+    if (!cached || force || Date.now() - cached.time >= (garage ? garageFreshness : 60000)) {
       if (garage) {
+        el("garage-progress").hidden = false;
         if (cached) el("garage-progress").textContent = "Actualisation du garage…";
-        else if (!el("garage-table").hasChildNodes()) partialKey = key;
+        else if (mounted || !el("garage-table").hasChildNodes()) partialKey = key;
       } else el("status").textContent = "Chargement des statistiques " + requestedMode + "…";
       const result = await chrome.runtime.sendMessage({ type: garage ? "readGarage" : "readProfile", id: profile.id, name: profile.name, region, target, mode: requestedMode });
       if (request !== requestNumber) return;
       if (!result?.data) throw new Error(result?.error || "Lecture impossible.");
-      showData(result.data, requestedMode);
+      showData(result.data, requestedMode, key);
     }
     mode = requestedMode;
     await chrome.storage.local.set({ ratingMode: mode });
@@ -368,6 +383,7 @@ picker.addEventListener("click", async event => {
   closePicker();
   if (selected.id === profile.id) return;
   profile = selected;
+  renderedGarage = null;
   resetGarage();
   renderOptions();
   el("name").textContent = profile.name;
@@ -385,7 +401,10 @@ for (const button of viewButtons) {
     el("summary-panel").hidden = view !== "summary";
     el("garage-panel").hidden = view !== "garage";
     el("status").textContent = "";
-    if (view === "garage") resetGarage();
+    if (view === "garage" && renderedGarage && !renderedGarage.key.endsWith(":" + mode)) {
+      renderedGarage = null;
+      resetGarage();
+    }
     await loadProfile();
   };
 }
