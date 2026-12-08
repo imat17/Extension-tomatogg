@@ -14,7 +14,7 @@ Cette extension indépendante pour Brave permet de consulter son profil World of
 
 **Mes chars** — les statistiques de carrière, les badges de maîtrise et les marques d’excellence de chaque char.
 
-![Onglet Mes chars avec les statistiques par véhicule et les colonnes Maîtrise et MoE](docs/images/mes-chars.png)
+![Onglet Mes chars filtré par rang VIII et par char moyen, avec les colonnes Maîtrise et MoE](docs/images/mes-chars.png)
 
 ## Installer sur Brave
 
