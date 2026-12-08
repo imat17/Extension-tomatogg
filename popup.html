@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Profil · Tomato.gg</title>
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="popup.js"></script>
+</head>
+<body>
+  <header>
+    <img src="icons/tomato-128.png" width="40" height="40" alt="Tomato.gg">
+    <div><h1><b id="name">Jeez_Us17</b></h1><div id="profile-info"></div><div id="resources"></div></div>
+    <button id="refresh"><span aria-hidden="true">↻</span> Actualiser</button>
+  </header>
+  <main>
+    <section class="overview">
+      <div class="heading"><h2>Stats Overview</h2></div>
+      <p id="statStatus" role="status"></p><div id="stats"></div>
+    </section>
+    <section><div class="heading"><h2>Battles</h2><small>Batailles aléatoires</small></div>
+      <p id="battleStatus" role="status"></p><div id="battleSummary"></div><div id="battles"></div>
+      <button id="more" hidden>Charger les batailles suivantes</button>
+    </section>
+    <p id="status" role="status"></p>
+  </main>
+</body></html>

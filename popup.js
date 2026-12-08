@@ -1,0 +1,216 @@
+const el = id => document.getElementById(id);
+const fallback = { id: "583035530", name: "Jeez_Us17", server: "eu" };
+
+async function readProfile() {
+  const cookie = name => chrome.cookies.get({ url: "https://tomato.gg/", name });
+  const [idCookie, nameCookie] = await Promise.all([cookie("logged_in_id"), cookie("logged_in_username")]);
+  const id = idCookie?.value;
+  if (!/^\d+$/.test(id ?? "")) return fallback;
+  const server = Number(id) < 1e9 ? "eu" : Number(id) < 2e9 ? "com" : "asia";
+  return { id, server, name: decodeURIComponent(nameCookie?.value || id) };
+}
+
+function table(container, headers, rows, styles = []) {
+  const grid = document.createElement("table");
+  const heading = grid.createTHead().insertRow();
+  for (const [index, label] of headers.entries()) {
+    const cell = document.createElement("th");
+    cell.style.color = styles[0]?.[index]?.color || "";
+    cell.style.backgroundColor = styles[0]?.[index]?.background || "";
+    cell.scope = "col";
+    cell.textContent = label;
+    heading.append(cell);
+  }
+  const body = grid.createTBody();
+  for (const [rowIndex, values] of rows.entries()) {
+    const row = body.insertRow();
+    if (/^WN(8|X)$/.test(values[0])) row.className = "rating-row";
+    for (const [index, value] of values.entries()) {
+      const cell = row.insertCell();
+      const style = styles[rowIndex + 1]?.[index];
+      cell.style.backgroundColor = style?.background || "";
+      const parts = value.split(/\n+/).map(part => part.trim()).filter(Boolean);
+      for (const part of parts) {
+        const line = document.createElement("span");
+        line.textContent = part;
+        line.style.color = (part === parts.at(-1) && style?.comparison) || style?.color || "";
+        cell.append(line);
+      }
+    }
+  }
+  container.replaceChildren(grid);
+}
+
+function element(tag, className, value) {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.textContent = value ?? "";
+  return node;
+}
+
+function ratingBadge(rating) {
+  const badge = element("span", "rating-badge", rating.value);
+  badge.style.backgroundColor = rating.background || "";
+  badge.style.color = rating.color || "";
+  return badge;
+}
+
+function battleCard(battle) {
+  const card = element("article", "battle");
+  if (battle.result === "Victoire") card.classList.add("win");
+  if (battle.result === "Défaite") card.classList.add("loss");
+  const vehicle = element("div", "vehicle-slot");
+  if (battle.thumbnail) {
+    const image = document.createElement("img");
+    image.alt = "";
+    image.src = battle.thumbnail;
+    image.addEventListener("error", () => image.remove(), { once: true });
+    vehicle.append(image);
+  }
+  const identity = element("div", "identity");
+  const name = element("h3", "", battle.tank);
+  if (battle.tier && battle.tier !== "—") name.prepend(element("small", "", battle.tier));
+  identity.append(name, element("div", "map", battle.map), element("small", "result", battle.result));
+  card.append(vehicle, identity);
+  const fields = [["Dégâts", battle.damage], ["Frags", battle.frags]];
+  if (battle.rating) fields.push([battle.rating.label, ratingBadge(battle.rating)]);
+  for (const [label, value] of fields) {
+    const metric = element("dl", "");
+    const number = element("dd", "");
+    number.append(value);
+    metric.append(element("dt", "", label), number);
+    card.append(metric);
+  }
+  return card;
+}
+
+function showBattles(entries) {
+  const battles = entries.map(entry => {
+    if (!Array.isArray(entry)) return entry;
+    const [tank, map, result, damage, frags] = entry;
+    return { tank, map, result, damage, frags };
+  });
+  el("battles").replaceChildren(...battles.map(battleCard));
+}
+
+function showSession(session) {
+  const box = el("battleSummary");
+  box.replaceChildren();
+  if (!session) {
+    box.append(element("p", "session-empty", "Récapitulatif de session indisponible sur ce profil."));
+    return;
+  }
+  const card = element("article", "session");
+  card.append(element("h3", "", "Dernière session · " + session.title.replace(/Battles?/i, "batailles")));
+  const metrics = element("div", "session-metrics");
+  for (const { label, value, background } of session.metrics) {
+    const item = element("dl", "");
+    const number = element("dd", "", value);
+    number.style.backgroundColor = background;
+    if (/^\d+(?:[.,]\d+)?%$/.test(value)) {
+      const ring = element("span", "session-ring");
+      ring.style.setProperty("--wins", value.replace(",", "."));
+      number.prepend(ring);
+    }
+    item.append(element("dt", "", label.replace(/(\d+)W\s*-\s*(\d+)L/, "$1 V · $2 D")), number);
+    metrics.append(item);
+  }
+  card.append(metrics);
+  const totals = element("div", "session-totals");
+  for (const badge of session.badges) {
+    if (badge.label) totals.append(element("span", "", (badge.label === "Credits" ? "Crédits" : badge.label) + "  " + badge.value));
+  }
+  card.append(totals);
+  const tanks = element("div", "session-tanks");
+  for (const tank of session.tanks) {
+    const item = element("div", "");
+    if (tank.thumbnail) {
+      const image = element("img", "session-tank-image");
+      image.alt = "";
+      image.src = tank.thumbnail;
+      image.addEventListener("error", () => image.remove(), { once: true });
+      item.append(image);
+    }
+    item.append(element("strong", "", tank.name), element("small", "", tank.record?.replace(/W/g, " V").replace(/L/g, " D")));
+    if (tank.rating) {
+      const score = element("small", "");
+      score.append(ratingBadge(tank.rating), " " + tank.rating.label);
+      item.append(score);
+    }
+    item.append(element("small", "", tank.figures.join(" · ").replace(/(\d)(WN[8X])/, "$1 $2")));
+    tanks.append(item);
+  }
+  card.append(tanks);
+  box.append(card);
+}
+
+const profile = await readProfile().catch(() => fallback);
+const region = profile.server === "com" ? "NA" : profile.server.toUpperCase();
+el("name").textContent = profile.name;
+function showProfile(info = []) {
+  el("profile-info").replaceChildren();
+  el("resources").replaceChildren();
+  for (const badge of info) {
+    const resource = badge.group === "resource";
+    if (resource && profile === fallback) continue;
+    const item = element("span", "profile-badge");
+    item.title = badge.label;
+    item.setAttribute("aria-label", badge.label + " " + badge.value);
+    item.style.color = badge.color;
+    if (badge.src) {
+      const icon = element("img", "");
+      icon.alt = "";
+      icon.src = badge.src;
+      item.append(icon);
+    } else if (badge.group !== "clan") {
+      item.append(badge.label + " ");
+    }
+    item.append(badge.value);
+    el(resource ? "resources" : "profile-info").append(item);
+  }
+}
+
+let count = 0;
+function display(data) {
+  showProfile(data.profileInfo);
+  const [headers, ...rows] = data.stats;
+  el("stats").replaceChildren();
+  el("battles").replaceChildren();
+  if (headers && rows.length) {
+    headers[0] ||= "Statistique";
+    const compactHeaders = headers.map(label => label.replace(/^(\d+) Days?$/, "$1 j").replace("1000 Battles", "1 000 bat.").replace("Overall", "Global"));
+    table(el("stats"), compactHeaders, rows, data.statStyles);
+  }
+  count = data.battles.length;
+  el("more").hidden = !data.hasMore;
+  showSession(data.session);
+  showBattles(data.battles);
+  el("statStatus").textContent = rows.length ? "" : "Statistiques indisponibles.";
+  el("battleStatus").textContent = data.battles.length ? "" : data.battleStatus || "Journal indisponible sur cette page.";
+  el("status").textContent = "Relevé le " + new Date(data.time).toLocaleString("fr-FR");
+}
+
+async function refresh(target = 1) {
+  el("refresh").disabled = el("more").disabled = true;
+  el("more").textContent = "Chargement…";
+  const previous = el("status").textContent;
+  el("status").textContent = "Lecture du profil en arrière-plan…";
+  try {
+    const result = await chrome.runtime.sendMessage({ type: "readProfile", id: profile.id, name: profile.name, region, target });
+    if (!result?.data) throw new Error(result?.error || "Lecture impossible.");
+    display(result.data);
+  } catch (error) {
+    el("status").textContent = [previous, error.message].filter(Boolean).join(" · ");
+  } finally {
+    el("refresh").disabled = el("more").disabled = false;
+    el("more").textContent = "Charger les batailles suivantes";
+  }
+}
+el("refresh").addEventListener("click", () => refresh(count || 1));
+el("more").addEventListener("click", () => refresh(count + 1));
+await chrome.storage.local.remove("apiKey");
+const cached = (await chrome.storage.session.get(profile.id))[profile.id];
+if (cached) display(cached);
+const missingRatingColors = cached?.battles.some(battle => battle.rating && !battle.rating.background) ||
+  cached?.session?.tanks.some(tank => !("rating" in tank));
+if (!cached?.profileInfo || missingRatingColors || Date.now() - cached.time > 60000) await refresh(count || 1);
