@@ -13,6 +13,10 @@
     <button id="refresh"><span aria-hidden="true">↻</span> Actualiser</button>
   </header>
   <main>
+    <details id="favorites"><summary>Profils favoris</summary>
+      <label for="profile-picker">Profil à consulter</label>
+      <select id="profile-picker" disabled></select><p id="favorite-status" role="status"></p>
+    </details>
     <section class="overview">
       <div class="heading"><h2>Stats Overview</h2>
         <div class="mode-switch" role="group" aria-label="Indice de performance">

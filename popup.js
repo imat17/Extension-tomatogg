@@ -162,15 +162,15 @@ function showSession(session) {
   box.append(card);
 }
 
-const profile = await readProfile().catch(() => fallback);
-const region = profile.server === "com" ? "NA" : profile.server.toUpperCase();
+const ownProfile = await readProfile().catch(() => fallback);
+let profile = ownProfile;
 el("name").textContent = profile.name;
 function showProfile(info = []) {
   el("profile-info").replaceChildren();
   el("resources").replaceChildren();
   for (const badge of info) {
     const resource = badge.group === "resource";
-    if (resource && profile === fallback) continue;
+    if (resource && (ownProfile === fallback || profile.id !== ownProfile.id)) continue;
     const item = element("span", "profile-badge");
     item.title = badge.label;
     item.setAttribute("aria-label", badge.label + " " + badge.value);
@@ -221,9 +221,11 @@ async function refresh(target = 1, requestedMode = mode) {
   updateSwitch(true);
   el("refresh").disabled = el("more").disabled = true;
   el("more").textContent = "Chargement…";
+  updatePicker();
   const previous = el("status").textContent;
   el("status").textContent = "Chargement des statistiques " + requestedMode + "…";
   try {
+    const region = profile.server === "com" ? "NA" : profile.server.toUpperCase();
     const result = await chrome.runtime.sendMessage({ type: "readProfile", id: profile.id, name: profile.name, region, target, mode: requestedMode });
     if (!result?.data) throw new Error(result?.error || "Lecture impossible.");
     await chrome.storage.local.set({ ratingMode: requestedMode });
@@ -235,6 +237,7 @@ async function refresh(target = 1, requestedMode = mode) {
     updateSwitch(false);
     el("refresh").disabled = el("more").disabled = false;
     el("more").textContent = "Charger les batailles suivantes";
+    updatePicker();
   }
 }
 el("refresh").addEventListener("click", () => refresh(count || 1));
@@ -245,8 +248,69 @@ for (const button of modeButtons) {
     if (button.dataset.mode !== mode) refresh(count || 1, button.dataset.mode);
   });
 }
-const cacheKey = profile.id + ":" + mode;
-const cached = (await chrome.storage.session.get(cacheKey))[cacheKey];
-if (cached) display(cached);
-if (!cached || Date.now() - cached.time > 60000) await refresh(count || 1);
-else updateSwitch(false);
+const picker = el("profile-picker");
+let profiles = [ownProfile];
+let loadingFavorites = false;
+function updatePicker() {
+  picker.disabled = loadingFavorites || el("refresh").disabled || picker.options.length < 2;
+}
+
+function renderOptions() {
+  picker.replaceChildren(...profiles.map(player => {
+    const prefix = player.id === ownProfile.id ? (ownProfile === fallback ? "Profil par défaut" : "Mon profil") + " · " : "";
+    return new Option(prefix + player.name, player.id);
+  }));
+  picker.value = profile.id;
+  updatePicker();
+}
+
+el("favorites").addEventListener("toggle", async () => {
+  if (!el("favorites").open || loadingFavorites) return;
+  loadingFavorites = true;
+  updatePicker();
+  el("favorite-status").textContent = "Lecture des favoris…";
+  try {
+    const result = await chrome.runtime.sendMessage({ type: "favorites" });
+    if (!result?.players) throw new Error(result?.error || "Favoris indisponibles.");
+    const friends = result.players.filter(player => player.id !== ownProfile.id);
+    profiles = [ownProfile, ...friends];
+    if (!profiles.some(player => player.id === profile.id)) profiles.push(profile);
+    renderOptions();
+    el("favorite-status").textContent = friends.length ? "" : "Aucun autre joueur favori. Ajoute un joueur avec l’étoile sur son profil Tomato.gg dans Brave.";
+  } catch (error) {
+    el("favorite-status").textContent = error.message;
+  } finally {
+    loadingFavorites = false;
+    updatePicker();
+  }
+});
+
+async function loadProfile() {
+  const cacheKey = profile.id + ":" + mode;
+  const cached = (await chrome.storage.session.get(cacheKey))[cacheKey];
+  if (cached) display(cached);
+  if (!cached || Date.now() - cached.time > 60000) await refresh(count || 1);
+  else updateSwitch(false);
+}
+
+picker.addEventListener("change", async () => {
+  profile = profiles.find(player => player.id === picker.value) || ownProfile;
+  el("name").textContent = profile.name;
+  el("favorites").open = false;
+  showProfile();
+  for (const id of ["stats", "statStatus", "battleSummary", "battleStatus", "battles", "status"]) el(id).replaceChildren();
+  el("more").hidden = true;
+  count = 0;
+  el("refresh").disabled = true;
+  updateSwitch(true);
+  updatePicker();
+  try {
+    await loadProfile();
+  } finally {
+    el("refresh").disabled = false;
+    updatePicker();
+  }
+});
+
+renderOptions();
+await loadProfile();

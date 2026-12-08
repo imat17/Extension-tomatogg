@@ -94,3 +94,8 @@ dd { margin: 0; font-size: 15px; font-weight: 650; }
 .battle-credits dd { font-size: 12px; }
 .credit-gain { color: #88dfb7; }
 .credit-loss { color: #f3a5ab; }
+
+#favorites { margin-bottom: 12px; }
+#favorites summary { width: fit-content; color: #d6cbeb; font-size: 12px; cursor: pointer; }
+#favorites label { display: block; margin: 8px 0 3px; font-size: 12px; }
+#profile-picker { max-width: 100%; padding: 5px 8px; border: 1px solid #484453; border-radius: 6px; background: #2a2936; color: inherit; }

@@ -160,8 +160,52 @@ async function capture(url, target, mode) {
   }
 }
 
+// Tomato.gg stores starred players and recent searches together in its origin storage.
+function readStarredPlayers() {
+  const history = JSON.parse(localStorage.getItem("history") || "[]");
+  const servers = { eu: "eu", com: "com", na: "com", asia: "asia" };
+  const players = new Map();
+  for (const item of history) {
+    if (!item?.starred || item.type !== "player" || !/^\d+$/.test(item.id) || !item.name) continue;
+    const server = servers[String(item.server).toLowerCase()];
+    if (server) players.set(String(item.id), { id: String(item.id), name: item.name, server });
+  }
+  return [...players.values()];
+}
+
+async function getFavorites() {
+  const [existing] = await chrome.tabs.query({ url: "https://tomato.gg/*", status: "complete", discarded: false });
+  // A small same-origin document gives access to the site's storage even when the site is closed.
+  const url = "https://tomato.gg/robots.txt";
+  const tab = existing || await chrome.tabs.create({ url, active: false });
+  try {
+    if (!existing) {
+      const deadline = Date.now() + 10000;
+      let current = await chrome.tabs.get(tab.id);
+      while (current.url !== url || current.status !== "complete") {
+        if (Date.now() >= deadline) throw new Error("Chargement de Tomato.gg trop long.");
+        await new Promise(resolve => setTimeout(resolve, 150));
+        current = await chrome.tabs.get(tab.id);
+      }
+    }
+    const [frame] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readStarredPlayers });
+    if (!Array.isArray(frame?.result)) throw new Error("Liste des favoris indisponible.");
+    return frame.result;
+  } finally {
+    if (!existing) {
+      const current = await chrome.tabs.get(tab.id).catch(() => null);
+      if (current && !current.active && (current.pendingUrl || current.url) === url) await chrome.tabs.remove(tab.id);
+    }
+  }
+}
+
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
-  if (sender.url !== chrome.runtime.getURL("popup.html") || message.type !== "readProfile") return;
+  if (sender.url !== chrome.runtime.getURL("popup.html")) return;
+  if (message.type === "favorites") {
+    getFavorites().then(players => reply({ players }), () => reply({ error: "Impossible de lire les favoris Tomato.gg. Rouvrez ce menu pour réessayer." }));
+    return true;
+  }
+  if (message.type !== "readProfile") return;
   const { id, name, region } = message;
   if (!/^\d+$/.test(id) || !["EU", "NA", "ASIA"].includes(region) || typeof name !== "string") return;
   const url = "https://tomato.gg/stats/" + encodeURIComponent(name) + "-" + id + "/" + region + "?arenaGui=random";
