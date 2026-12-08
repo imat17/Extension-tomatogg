@@ -78,6 +78,15 @@ function battleCard(battle) {
   const name = element("h3", "", battle.tank);
   if (battle.tier && battle.tier !== "—") name.prepend(element("small", "", battle.tier));
   identity.append(name, element("div", "map", battle.map), element("small", "result", battle.result));
+  if (battle.mark) {
+    const mark = element("span", "battle-mark");
+    mark.title = "Marque d’excellence";
+    const icon = document.createElement("img");
+    icon.src = "https://tomato.gg/result_icons/mark.webp";
+    icon.alt = mark.title;
+    mark.append(icon, battle.mark);
+    identity.append(mark);
+  }
   card.append(vehicle, identity);
   const fields = [["Dégâts", battle.damage], ["Frags", battle.frags]];
   const amount = (battle.credits || "").replace(/\s/g, "").replace("−", "-");

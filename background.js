@@ -97,13 +97,15 @@ function readPage(expectedUrl, target, clickedAt, mode) {
       .map(node => node.textContent.trim()).join(" ");
     const datum = name => row.querySelector('img[alt="' + name + ' icon"]')
       ?.closest('[class*="DataSection__Datum"]')?.innerText.trim() || "—";
+    const markIcon = row.querySelector('img[src$="/result_icons/mark.webp"]');
+    const mark = markIcon?.parentElement?.innerText.match(/\d+(?:[.,]\d+)?\s*%/)?.[0];
     const result = { win: "Victoire", loss: "Défaite", lose: "Défaite", draw: "Nul" }[row.getAttribute("result")] || "—";
     const rating = readRating(row.querySelector('[class*="DataSection__LastCol"]'));
     return {
       tank: text('[class*="ImageSection__TankName"]'), map: mapName || "—", result,
       damage: datum("damage"), frags: datum("frags"), credits: datum("credits"), mapImage: mapImage || "",
       tier: text('[class*="tableComponents__Tier"]'),
-      rating,
+      rating, mark,
       thumbnail: thumbnailUrl(row.querySelector('img[alt="tank name"]'))
     };
   });
