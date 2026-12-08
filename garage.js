@@ -1,5 +1,7 @@
 const batchSize = 20;
 const search = document.getElementById("garage-search");
+const tierFilter = document.getElementById("garage-tier");
+const typeFilter = document.getElementById("garage-type");
 let tanks = [];
 let limit = batchSize;
 let mode = "WN8";
@@ -52,13 +54,18 @@ function render() {
     header.append(th);
   }
   const query = normalizeName(search.value);
-  const sorted = tanks.filter(tank => normalizeName(tank.name).includes(query)).sort((a, b) => {
+  const filtered = Boolean(query || tierFilter.value || typeFilter.value);
+  const sorted = tanks.filter(tank =>
+    normalizeName(tank.name).includes(query) &&
+    (!tierFilter.value || tank.tier === tierFilter.value) &&
+    (!typeFilter.value || (types[tank.type] || tank.type) === typeFilter.value)
+  ).sort((a, b) => {
     const x = numeric(a[sort]), y = numeric(b[sort]);
     if (Number.isNaN(x) || Number.isNaN(y)) return Number(Number.isNaN(x)) - Number(Number.isNaN(y));
     return descending ? y - x : x - y;
   });
   const body = table.createTBody();
-  const visible = query ? sorted : sorted.slice(0, limit);
+  const visible = filtered ? sorted : sorted.slice(0, limit);
   for (const tank of visible) {
     const row = body.insertRow();
     const identity = row.insertCell();
@@ -92,8 +99,8 @@ function render() {
   }
   document.getElementById("garage-table").replaceChildren(table);
   const count = document.getElementById("garage-count");
-  if (query) {
-    count.textContent = visible.length ? visible.length + (visible.length === 1 ? " char trouvé" : " chars trouvés") : "Aucun char ne correspond à cette recherche.";
+  if (filtered) {
+    count.textContent = visible.length ? visible.length + (visible.length === 1 ? " char trouvé" : " chars trouvés") : "Aucun char ne correspond à ces critères.";
   } else {
     count.textContent = tanks.length ? visible.length + " / " + tanks.length + " chars" : "Aucun char disponible.";
   }
@@ -105,18 +112,36 @@ export function resetGarage() {
   tanks = [];
   search.value = "";
   search.disabled = true;
+  for (const select of [tierFilter, typeFilter]) {
+    select.value = "";
+    select.disabled = true;
+  }
   document.getElementById("garage-table").replaceChildren();
   document.getElementById("garage-count").textContent = "";
   document.getElementById("garage-more").hidden = true;
 }
 
+function updateOptions(select, values) {
+  const previous = select.value;
+  select.replaceChildren(select.options[0], ...values.map(value => new Option(value, value)));
+  select.value = values.includes(previous) ? previous : "";
+  select.disabled = !values.length;
+}
+
 export function displayGarage(data, ratingMode) {
   tanks = data.tanks;
   search.disabled = !tanks.length;
+  const ranks = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
+  const tiers = [...new Set(tanks.map(tank => tank.tier).filter(Boolean))];
+  updateOptions(tierFilter, tiers.sort((a, b) => ranks.indexOf(a) - ranks.indexOf(b)));
+  const classes = new Set(tanks.map(tank => types[tank.type] || tank.type).filter(Boolean));
+  updateOptions(typeFilter, [...classes].sort((a, b) => a.localeCompare(b, "fr")));
   mode = ratingMode;
   render();
 }
 
 search.addEventListener("input", render);
+tierFilter.addEventListener("change", render);
+typeFilter.addEventListener("change", render);
 
 document.getElementById("garage-more").onclick = () => { limit += batchSize; render(); };

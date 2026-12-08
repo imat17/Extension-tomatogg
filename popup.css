@@ -125,3 +125,7 @@ dd { margin: 0; font-size: 15px; font-weight: 650; }
 #garage-more { width: 100%; }
 
 #garage-search { width: 100%; margin-bottom: 8px; padding: 7px 10px; font: inherit; color: inherit; background: #23232e; border: 1px solid #484453; border-radius: 6px; }
+
+.garage-filters { display: flex; gap: 12px; margin-bottom: 8px; }
+.garage-filters > div { display: flex; align-items: center; gap: 5px; font-size: 12px; }
+.garage-filters select { padding: 4px 6px; font: inherit; color: inherit; background: #23232e; border: 1px solid #484453; border-radius: 6px; }
