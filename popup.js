@@ -77,7 +77,13 @@ function battleCard(battle) {
   const identity = element("div", "identity");
   const name = element("h3", "", battle.tank);
   if (battle.tier && battle.tier !== "—") name.prepend(element("small", "", battle.tier));
-  identity.append(name, element("div", "map", battle.map), element("small", "result", battle.result));
+  identity.append(name, element("div", "map", battle.map));
+  if (battle.age) {
+    const english = battle.age.match(/^(\d+) (second|minute|hour|day|week|month|year)s? ago$/i);
+    const age = english ? new Intl.RelativeTimeFormat("fr").format(-Number(english[1]), english[2].toLowerCase()) : battle.age;
+    identity.append(element("small", "battle-age", age.charAt(0).toUpperCase() + age.slice(1)));
+  }
+  identity.append(element("small", "result", battle.result));
   if (battle.mark) {
     const mark = element("span", "battle-mark");
     mark.title = "Marque d’excellence";

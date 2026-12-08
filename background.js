@@ -89,6 +89,7 @@ function readPage(expectedUrl, target, clickedAt, mode) {
   const battles = Array.from(rows).map(row => {
     const text = selector => row.querySelector(selector)?.innerText.trim() || "—";
     const map = row.querySelector('[class*="ImageSection__MapName"] span');
+    const age = map?.nextElementSibling?.querySelector("span")?.innerText.trim();
     const scenery = row.querySelector('[class*="ImageSection__MapImage-"]');
     const mapImage = scenery && getComputedStyle(scenery).backgroundImage.match(
       /^url\("(https:\/\/tomato\.gg\/wot\/images\/maps\/stats\/[^"]+)"\)$/
@@ -102,7 +103,7 @@ function readPage(expectedUrl, target, clickedAt, mode) {
     const result = { win: "Victoire", loss: "Défaite", lose: "Défaite", draw: "Nul" }[row.getAttribute("result")] || "—";
     const rating = readRating(row.querySelector('[class*="DataSection__LastCol"]'));
     return {
-      tank: text('[class*="ImageSection__TankName"]'), map: mapName || "—", result,
+      tank: text('[class*="ImageSection__TankName"]'), map: mapName || "—", age, result,
       damage: datum("damage"), frags: datum("frags"), credits: datum("credits"), mapImage: mapImage || "",
       tier: text('[class*="tableComponents__Tier"]'),
       rating, mark,

@@ -68,6 +68,7 @@ tbody tr:nth-child(even) { background: #ffffff06; }
 h3 { font-size: 15px; line-height: 1.2; overflow-wrap: anywhere; }
 h3 small { font-size: 10px; color: #e1c592; margin-right: 5px; }
 .map { font-size: 12px; }
+.battle-age { display: block; color: #b6b3c5; font-size: 10px; }
 .result { color: var(--accent); padding: 0; }
 .battle-mark { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; vertical-align: middle; font-size: 11px; white-space: nowrap; }
 .battle-mark img { width: 18px; height: 18px; object-fit: contain; }
