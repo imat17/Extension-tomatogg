@@ -2,6 +2,16 @@
 
 Cette extension indépendante pour Brave permet de consulter son profil World of Tanks depuis la barre d’outils. Elle lit les données affichées par Tomato.gg dans un onglet temporaire en arrière-plan, puis le referme. Elle fonctionne avec un compte gratuit, sans clé API.
 
+## Aperçu
+
+**Statistiques du profil** — le sélecteur WN8 / WNX permet de comparer les performances globales et récentes.
+
+![Profil de Jeez_Us17 avec le WN8 sélectionné et les statistiques par période](docs/images/statistiques.png)
+
+**Dernière session et batailles** — le bilan de session est suivi des résultats par bataille, avec la carte, le char et les crédits gagnés ou perdus.
+
+![Récapitulatif de session et cartes de bataille avec les dégâts, les frags, les crédits et le WN8](docs/images/session-batailles.png)
+
 ## Installer sur Brave
 
 1. [Télécharge le dépôt au format ZIP](https://github.com/imat17/Extension-tomatogg/archive/refs/heads/main.zip), puis décompresse-le dans un dossier que tu conserveras.
