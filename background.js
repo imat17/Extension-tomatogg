@@ -127,7 +127,7 @@ function readPage(expectedUrl, target, clickedAt, mode) {
 }
 
 const pending = new Map();
-async function capture(url, target, mode, garage) {
+async function capture(url, target, mode, garageKey) {
   const tab = await chrome.tabs.create({ url, active: false });
   let latest;
   let readySince;
@@ -139,13 +139,15 @@ async function capture(url, target, mode, garage) {
     while (Date.now() < until) {
       const current = await chrome.tabs.get(tab.id);
       if (current.url === url) {
-        if (garage) {
+        if (garageKey) {
           const [frame] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readGaragePage, args: [url, mode, page] });
           if (frame.result) {
             tanks.push(...frame.result.tanks);
             if (!frame.result.more) return { tanks, time: Date.now() };
+            chrome.runtime.sendMessage({ type: "garageProgress", key: garageKey, tanks }).catch(() => {});
             page++;
             until = Date.now() + 25000;
+            continue;
           }
         } else {
           const [frame] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readPage, args: [url, target, clickedAt, mode] });
@@ -161,9 +163,9 @@ async function capture(url, target, mode, garage) {
           }
         }
       }
-      await new Promise(resolve => setTimeout(resolve, 600));
+      await new Promise(resolve => setTimeout(resolve, garageKey ? 100 : 600));
     }
-    if (garage) throw new Error("Le garage Tomato.gg est indisponible. Réessayez avec Actualiser.");
+    if (garageKey) throw new Error("Le garage Tomato.gg est indisponible. Réessayez avec Actualiser.");
     if (!latest?.stats.length && !latest?.battles.length && !latest?.battleStatus) {
       throw new Error("Le profil n’a pas pu être lu sur Tomato.gg. Réessayez dans un instant.");
     }
@@ -231,10 +233,14 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   const target = Number.isSafeInteger(message.target) && message.target > 0 ? message.target : 1;
   const mode = message.mode;
   if (!["WN8", "WNX"].includes(mode)) return;
-  const key = url + "#" + mode + "-" + target;
+  const garageKey = garage ? ["garage", region, id, mode].join(":") : null;
+  const key = garageKey || url + "#" + mode + "-" + target;
   if (!pending.has(key)) {
-    const task = capture(url, target, mode, garage).then(async data => {
-      if (!garage) await chrome.storage.session.set({ [id + ":" + mode]: data });
+    const task = capture(url, target, mode, garageKey).then(async data => {
+      if (garage) {
+        // The live result remains usable even if browser storage is full.
+        await chrome.storage.local.set({ [garageKey]: data }).catch(() => {});
+      } else await chrome.storage.session.set({ [id + ":" + mode]: data });
       return data;
     }).finally(() => pending.delete(key));
     pending.set(key, task);

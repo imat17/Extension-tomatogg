@@ -231,7 +231,7 @@ const modeButtons = Array.from(document.querySelectorAll("[data-mode]"));
 let mode = (await chrome.storage.local.get("ratingMode")).ratingMode === "WNX" ? "WNX" : "WN8";
 function updateSwitch(busy) {
   for (const button of viewButtons) {
-    button.disabled = busy;
+    button.disabled = false;
     button.setAttribute("aria-pressed", String(button.dataset.view === view));
   }
   for (const button of modeButtons) {
@@ -240,38 +240,74 @@ function updateSwitch(busy) {
   }
 }
 
-async function refresh(target = 1, requestedMode = mode) {
+let requestNumber = 0;
+let partialKey = null;
+
+chrome.runtime.onMessage.addListener(message => {
+  if (message.type !== "garageProgress" || message.key !== partialKey) return;
+  displayGarage(message, mode);
+  el("garage-progress").textContent = "Chargement du garage… " + message.tanks.length + " chars lus. Résultats provisoires.";
+});
+
+function showData(data, ratingMode) {
+  if (view === "summary") return display(data);
+  displayGarage(data, ratingMode);
+  el("status").textContent = "Relevé le " + new Date(data.time).toLocaleString("fr-FR");
+}
+
+async function loadProfile({ force = false, target = 1, requestedMode = mode } = {}) {
+  const request = ++requestNumber;
+  const garage = view === "garage";
+  const region = profile.server === "com" ? "NA" : profile.server.toUpperCase();
+  const key = garage ? ["garage", region, profile.id, requestedMode].join(":") : profile.id + ":" + requestedMode;
+  partialKey = null;
   updateSwitch(true);
   el("refresh").disabled = el("more").disabled = true;
-  el("more").textContent = "Chargement…";
   updatePicker();
-  const previous = el("status").textContent;
-  el("status").textContent = "Chargement des statistiques " + requestedMode + "…";
+  el("garage-progress").hidden = !garage;
+  el("garage-progress").textContent = "Chargement du garage…";
   try {
-    const region = profile.server === "com" ? "NA" : profile.server.toUpperCase();
-    const result = await chrome.runtime.sendMessage({ type: view === "garage" ? "readGarage" : "readProfile", id: profile.id, name: profile.name, region, target, mode: requestedMode });
-    if (!result?.data) throw new Error(result?.error || "Lecture impossible.");
-    await chrome.storage.local.set({ ratingMode: requestedMode });
+    const storage = garage ? chrome.storage.local : chrome.storage.session;
+    const cached = (await storage.get(key))[key];
+    if (request !== requestNumber) return;
+    if (cached) {
+      mode = requestedMode;
+      showData(cached, mode);
+      updateSwitch(true);
+    }
+    if (!cached || force || Date.now() - cached.time >= (garage ? 300000 : 60000)) {
+      if (garage) {
+        if (cached) el("garage-progress").textContent = "Actualisation du garage…";
+        else if (!el("garage-table").hasChildNodes()) partialKey = key;
+      } else el("status").textContent = "Chargement des statistiques " + requestedMode + "…";
+      const result = await chrome.runtime.sendMessage({ type: garage ? "readGarage" : "readProfile", id: profile.id, name: profile.name, region, target, mode: requestedMode });
+      if (request !== requestNumber) return;
+      if (!result?.data) throw new Error(result?.error || "Lecture impossible.");
+      showData(result.data, requestedMode);
+    }
     mode = requestedMode;
-    if (view === "garage") {
-      displayGarage(result.data, mode);
-      el("status").textContent = "Relevé le " + new Date(result.data.time).toLocaleString("fr-FR");
-    } else display(result.data);
+    await chrome.storage.local.set({ ratingMode: mode });
   } catch (error) {
-    el("status").textContent = [previous, error.message].filter(Boolean).join(" · ");
+    if (request === requestNumber) {
+      el("status").textContent = error.message;
+      if (partialKey && el("garage-table").hasChildNodes()) el("garage-count").append(" · Lecture incomplète");
+    }
   } finally {
-    updateSwitch(false);
-    el("refresh").disabled = el("more").disabled = false;
-    el("more").textContent = "Charger les batailles suivantes";
-    updatePicker();
+    if (request === requestNumber) {
+      partialKey = null;
+      el("garage-progress").hidden = true;
+      updateSwitch(false);
+      el("refresh").disabled = el("more").disabled = false;
+      updatePicker();
+    }
   }
 }
-el("refresh").addEventListener("click", () => refresh(count || 1));
-el("more").addEventListener("click", () => refresh(count + 1));
+el("refresh").addEventListener("click", () => loadProfile({ force: true, target: count || 1 }));
+el("more").addEventListener("click", () => loadProfile({ force: true, target: count + 1 }));
 await chrome.storage.local.remove("apiKey");
 for (const button of modeButtons) {
   button.addEventListener("click", () => {
-    if (button.dataset.mode !== mode) refresh(count || 1, button.dataset.mode);
+    if (button.dataset.mode !== mode) loadProfile({ requestedMode: button.dataset.mode, target: count || 1, force: view === "summary" });
   });
 }
 const picker = el("profile-picker");
@@ -313,15 +349,6 @@ el("favorites").addEventListener("toggle", async () => {
   }
 });
 
-async function loadProfile() {
-  if (view === "garage") return refresh();
-  const cacheKey = profile.id + ":" + mode;
-  const cached = (await chrome.storage.session.get(cacheKey))[cacheKey];
-  if (cached) display(cached);
-  if (!cached || Date.now() - cached.time > 60000) await refresh(count || 1);
-  else updateSwitch(false);
-}
-
 function closePicker() {
   el("favorites").open = false;
   el("favorites").querySelector("summary").focus();
@@ -348,15 +375,7 @@ picker.addEventListener("click", async event => {
   for (const id of ["stats", "statStatus", "battleSummary", "battleStatus", "battles", "status"]) el(id).replaceChildren();
   el("more").hidden = true;
   count = 0;
-  el("refresh").disabled = true;
-  updateSwitch(true);
-  updatePicker();
-  try {
-    await loadProfile();
-  } finally {
-    el("refresh").disabled = false;
-    updatePicker();
-  }
+  await loadProfile();
 });
 
 for (const button of viewButtons) {
@@ -366,16 +385,8 @@ for (const button of viewButtons) {
     el("summary-panel").hidden = view !== "summary";
     el("garage-panel").hidden = view !== "garage";
     el("status").textContent = "";
-    updateSwitch(true);
-    el("refresh").disabled = true;
-    updatePicker();
     if (view === "garage") resetGarage();
-    try {
-      await loadProfile();
-    } finally {
-      el("refresh").disabled = false;
-      updatePicker();
-    }
+    await loadProfile();
   };
 }
 renderOptions();
