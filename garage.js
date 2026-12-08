@@ -1,0 +1,105 @@
+const batchSize = 20;
+let tanks = [];
+let limit = batchSize;
+let mode = "WN8";
+let sort = "battles";
+let descending = true;
+const number = new Intl.NumberFormat("fr-FR");
+const types = { MT: "Moyen", HT: "Lourd", LT: "Léger", "AT-SPG": "Chasseur", TD: "Chasseur", SPG: "Artillerie" };
+const masteryLabels = { 1: "3ᵉ classe", 2: "2ᵉ classe", 3: "1ʳᵉ classe", 4: "As du char" };
+
+function numeric(value) {
+  return parseFloat(value.replace(/[\s%]/g, "").replace(",", "."));
+}
+
+function icon(src, alt, className) {
+  const img = document.createElement("img");
+  img.src = src;
+  img.alt = alt;
+  img.className = className;
+  img.loading = "lazy";
+  return img;
+}
+
+function render() {
+  const table = document.createElement("table");
+  table.className = "garage-grid";
+  table.setAttribute("aria-label", "Statistiques de carrière par char");
+  const header = table.createTHead().insertRow();
+  for (const [label, key] of [["Char"], ["Batailles", "battles"], ["Victoires", "wins"], ["Dég./bat.", "damage"], [mode, "rating"], ["Maîtrise"], ["MoE"]]) {
+    const th = document.createElement("th");
+    th.scope = "col";
+    if (key) {
+      const button = document.createElement("button");
+      button.textContent = label;
+      if (key === sort) {
+        th.setAttribute("aria-sort", descending ? "descending" : "ascending");
+        button.textContent += descending ? " ↓" : " ↑";
+      }
+      button.onclick = () => {
+        descending = key !== sort || !descending;
+        sort = key;
+        render();
+        document.querySelector('.garage-grid [aria-sort] button').focus();
+      };
+      th.append(button);
+    } else th.textContent = label;
+    header.append(th);
+  }
+  const sorted = [...tanks].sort((a, b) => {
+    const x = numeric(a[sort]), y = numeric(b[sort]);
+    if (Number.isNaN(x) || Number.isNaN(y)) return Number(Number.isNaN(x)) - Number(Number.isNaN(y));
+    return descending ? y - x : x - y;
+  });
+  const body = table.createTBody();
+  for (const tank of sorted.slice(0, limit)) {
+    const row = body.insertRow();
+    const identity = row.insertCell();
+    const name = document.createElement("strong");
+    name.textContent = tank.name;
+    const meta = document.createElement("small");
+    meta.textContent = [tank.tier, types[tank.type] || tank.type].filter(Boolean).join(" · ");
+    identity.append(icon(tank.image, "", "garage-thumb"), name, meta);
+    for (const key of ["battles", "wins", "damage", "rating"]) {
+      const value = numeric(tank[key]);
+      const text = Number.isFinite(value) ? number.format(value) + (key === "wins" ? " %" : "") : tank[key];
+      const cell = row.insertCell();
+      if (key === "rating") {
+        const badge = document.createElement("span");
+        badge.className = "rating-badge";
+        badge.style.backgroundColor = tank.color;
+        badge.textContent = text;
+        cell.append(badge);
+      } else cell.textContent = text;
+    }
+    for (const key of ["mastery", "moe"]) {
+      const cell = row.insertCell();
+      const badge = tank[key];
+      if (!badge) { cell.textContent = "—"; continue; }
+      const label = key === "mastery" ? "Maîtrise · " + (masteryLabels[badge.alt] || badge.alt) :
+        badge.alt.replace(/^World of Tanks (\d+) Marks? of Excellence/i, "$1 marque(s) d’excellence");
+      const image = icon(badge.src, label, "garage-badge");
+      image.title = label;
+      cell.append(image);
+    }
+  }
+  document.getElementById("garage-table").replaceChildren(table);
+  document.getElementById("garage-count").textContent = tanks.length ? Math.min(limit, tanks.length) + " / " + tanks.length + " chars" : "Aucun char disponible.";
+  document.getElementById("garage-more").hidden = limit >= tanks.length;
+}
+
+export function resetGarage() {
+  limit = batchSize;
+  tanks = [];
+  document.getElementById("garage-table").replaceChildren();
+  document.getElementById("garage-count").textContent = "";
+  document.getElementById("garage-more").hidden = true;
+}
+
+export function displayGarage(data, ratingMode) {
+  tanks = data.tanks;
+  mode = ratingMode;
+  render();
+}
+
+document.getElementById("garage-more").onclick = () => { limit += batchSize; render(); };

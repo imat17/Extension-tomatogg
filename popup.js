@@ -1,3 +1,5 @@
+import { resetGarage, displayGarage } from "./garage.js";
+
 const el = id => document.getElementById(id);
 const fallback = { id: "583035530", name: "Jeez_Us17", server: "eu" };
 
@@ -223,9 +225,15 @@ function display(data) {
   el("status").textContent = "Relevé le " + new Date(data.time).toLocaleString("fr-FR");
 }
 
+let view = "summary";
+const viewButtons = [...document.querySelectorAll("[data-view]")];
 const modeButtons = Array.from(document.querySelectorAll("[data-mode]"));
 let mode = (await chrome.storage.local.get("ratingMode")).ratingMode === "WNX" ? "WNX" : "WN8";
 function updateSwitch(busy) {
+  for (const button of viewButtons) {
+    button.disabled = busy;
+    button.setAttribute("aria-pressed", String(button.dataset.view === view));
+  }
   for (const button of modeButtons) {
     button.disabled = busy;
     button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
@@ -241,11 +249,14 @@ async function refresh(target = 1, requestedMode = mode) {
   el("status").textContent = "Chargement des statistiques " + requestedMode + "…";
   try {
     const region = profile.server === "com" ? "NA" : profile.server.toUpperCase();
-    const result = await chrome.runtime.sendMessage({ type: "readProfile", id: profile.id, name: profile.name, region, target, mode: requestedMode });
+    const result = await chrome.runtime.sendMessage({ type: view === "garage" ? "readGarage" : "readProfile", id: profile.id, name: profile.name, region, target, mode: requestedMode });
     if (!result?.data) throw new Error(result?.error || "Lecture impossible.");
     await chrome.storage.local.set({ ratingMode: requestedMode });
     mode = requestedMode;
-    display(result.data);
+    if (view === "garage") {
+      displayGarage(result.data, mode);
+      el("status").textContent = "Relevé le " + new Date(result.data.time).toLocaleString("fr-FR");
+    } else display(result.data);
   } catch (error) {
     el("status").textContent = [previous, error.message].filter(Boolean).join(" · ");
   } finally {
@@ -303,6 +314,7 @@ el("favorites").addEventListener("toggle", async () => {
 });
 
 async function loadProfile() {
+  if (view === "garage") return refresh();
   const cacheKey = profile.id + ":" + mode;
   const cached = (await chrome.storage.session.get(cacheKey))[cacheKey];
   if (cached) display(cached);
@@ -329,6 +341,7 @@ picker.addEventListener("click", async event => {
   closePicker();
   if (selected.id === profile.id) return;
   profile = selected;
+  resetGarage();
   renderOptions();
   el("name").textContent = profile.name;
   showProfile();
@@ -346,5 +359,24 @@ picker.addEventListener("click", async event => {
   }
 });
 
+for (const button of viewButtons) {
+  button.onclick = async () => {
+    if (button.dataset.view === view) return;
+    view = button.dataset.view;
+    el("summary-panel").hidden = view !== "summary";
+    el("garage-panel").hidden = view !== "garage";
+    el("status").textContent = "";
+    updateSwitch(true);
+    el("refresh").disabled = true;
+    updatePicker();
+    if (view === "garage") resetGarage();
+    try {
+      await loadProfile();
+    } finally {
+      el("refresh").disabled = false;
+      updatePicker();
+    }
+  };
+}
 renderOptions();
 await loadProfile();

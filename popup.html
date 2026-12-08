@@ -16,18 +16,31 @@
     <button id="refresh"><span aria-hidden="true">↻</span> Actualiser</button>
   </header>
   <main>
-    <section class="overview">
-      <div class="heading"><h2>Stats Overview</h2>
-        <div class="mode-switch" role="group" aria-label="Indice de performance">
-          <button type="button" data-mode="WN8" disabled>WN8</button>
-          <button type="button" data-mode="WNX" disabled>WNX</button>
-        </div>
+    <div class="view-bar">
+      <nav aria-label="Vue du profil">
+        <button data-view="summary" aria-pressed="true" disabled>Vue d’ensemble</button>
+        <button data-view="garage" aria-pressed="false" disabled>Mes chars</button>
+      </nav>
+      <div class="mode-switch" role="group" aria-label="Indice de performance">
+        <button type="button" data-mode="WN8" disabled>WN8</button>
+        <button type="button" data-mode="WNX" disabled>WNX</button>
       </div>
+    </div>
+    <div id="summary-panel">
+    <section class="overview">
+      <div class="heading"><h2>Stats Overview</h2></div>
       <p id="statStatus" role="status"></p><div id="stats"></div>
     </section>
     <section><div class="heading"><h2>Battles</h2><small>Batailles aléatoires</small></div>
       <p id="battleStatus" role="status"></p><div id="battleSummary"></div><div id="battles"></div>
       <button id="more" hidden>Charger les batailles suivantes</button>
+    </section>
+    </div>
+    <section id="garage-panel" hidden>
+      <div class="heading"><h2>Mes chars</h2><small>Toute la carrière</small></div>
+      <div id="garage-table"></div>
+      <p id="garage-count" role="status"></p>
+      <button id="garage-more" hidden>Charger 20 chars de plus</button>
     </section>
     <p id="status" role="status"></p>
   </main>

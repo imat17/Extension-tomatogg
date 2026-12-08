@@ -108,3 +108,18 @@ dd { margin: 0; font-size: 15px; font-weight: 650; }
 #profile-picker button:hover, #profile-picker button:focus-visible { background: #373440; }
 #profile-picker button[aria-current="true"] { color: #dec5ff; font-weight: 650; }
 #favorite-status:not(:empty) { padding: 0 8px; }
+
+.view-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.view-bar nav { display: flex; gap: 3px; }
+.view-bar nav button { border: 0; background: transparent; border-bottom: 2px solid transparent; border-radius: 0; }
+.view-bar nav button[aria-pressed="true"] { border-color: #e5798b; }
+#garage-panel { padding: 10px 6px; }
+.garage-grid th, .garage-grid td { padding: 5px 3px; vertical-align: middle; }
+.garage-grid th button { background: transparent; border: 0; padding: 2px 0; font: inherit; }
+.garage-grid td:first-child { white-space: normal; }
+.garage-grid small { display: block; color: #b6b3c5; }
+.garage-thumb { float: left; width: 44px; height: 30px; object-fit: contain; margin-right: 4px; }
+.garage-badge { width: 24px; height: 24px; object-fit: contain; vertical-align: middle; }
+.garage-grid td span { display: inline-block; }
+#garage-count { margin: 8px 0; color: #b6b3c5; font-size: 12px; }
+#garage-more { width: 100%; }

@@ -12,6 +12,10 @@ Cette extension indépendante pour Brave permet de consulter son profil World of
 
 ![Récapitulatif de session et cartes de bataille avec les dégâts, les frags, les crédits et le WN8](docs/images/session-batailles.png)
 
+**Mes chars** — les statistiques de carrière, les badges de maîtrise et les marques d’excellence de chaque char.
+
+![Onglet Mes chars avec les statistiques par véhicule et les colonnes Maîtrise et MoE](docs/images/mes-chars.png)
+
 ## Installer sur Brave
 
 1. [Télécharge le dépôt au format ZIP](https://github.com/imat17/Extension-tomatogg/archive/refs/heads/main.zip), puis décompresse-le dans un dossier que tu conserveras.
@@ -26,6 +30,7 @@ L’extension utilise le profil World of Tanks connecté à Tomato.gg dans Brave
 
 - **La flèche à droite du pseudo** ouvre la liste des joueurs enregistrés avec l’étoile sur Tomato.gg dans le même profil Brave. Sélectionne un joueur pour afficher ses statistiques, sa session et ses batailles disponibles. Rouvre le menu pour revenir à ton profil.
 - **Stats Overview** compare les résultats globaux et les périodes récentes. Choisis **WN8** ou **WNX** pour appliquer cet indice au tableau, à la session, aux chars et aux batailles. Le choix est mémorisé dans Brave. Pour obtenir les valeurs et couleurs correspondantes, l’extension utilise le sélecteur de Tomato.gg dans l’onglet temporaire. Cela peut aussi modifier l’indice affiché lors de ta prochaine visite sur le site.
+- **Mes chars** affiche les statistiques de carrière du profil par lots de 20. Trie les chars par batailles, victoires, dégâts moyens ou WN8/WNX. Les colonnes **Maîtrise** et **MoE** reprennent les insignes visibles sur Tomato.gg.
 - **Dernière session** rassemble les résultats de la session et les performances par char lorsque Tomato.gg les publie.
 - **Battles** présente les batailles aléatoires. Clique sur **Charger les batailles suivantes** pour parcourir l’historique disponible ou sur **Actualiser** pour relire le profil.
 

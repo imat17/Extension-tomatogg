@@ -1,3 +1,5 @@
+import { readGaragePage } from "./garage-source.js";
+
 // Runs in the isolated world of the temporary profile tab. Read the statistics and vehicle thumbnail shown by the site.
 function readPage(expectedUrl, target, clickedAt, mode) {
   if (location.href !== expectedUrl) return null;
@@ -125,30 +127,43 @@ function readPage(expectedUrl, target, clickedAt, mode) {
 }
 
 const pending = new Map();
-async function capture(url, target, mode) {
+async function capture(url, target, mode, garage) {
   const tab = await chrome.tabs.create({ url, active: false });
   let latest;
   let readySince;
   try {
     let clickedAt = -1;
+    let page = 1;
+    const tanks = [];
     let until = Date.now() + 25000;
     while (Date.now() < until) {
       const current = await chrome.tabs.get(tab.id);
       if (current.url === url) {
-        const [frame] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readPage, args: [url, target, clickedAt, mode] });
-        latest = frame?.result;
-        if (latest?.advanced) {
-          clickedAt = latest.battles.length;
-          until = Date.now() + 25000;
-        }
-        const paging = latest?.hasMore && latest.battles.length < target;
-        if (!paging && latest?.stats.length > 1 && (latest.battles.length || latest.battleStatus)) {
-          readySince ??= Date.now();
-          if (latest.session || latest.battleStatus || Date.now() - readySince > 3500) break;
+        if (garage) {
+          const [frame] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readGaragePage, args: [url, mode, page] });
+          if (frame.result) {
+            tanks.push(...frame.result.tanks);
+            if (!frame.result.more) return { tanks, time: Date.now() };
+            page++;
+            until = Date.now() + 25000;
+          }
+        } else {
+          const [frame] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readPage, args: [url, target, clickedAt, mode] });
+          latest = frame?.result;
+          if (latest?.advanced) {
+            clickedAt = latest.battles.length;
+            until = Date.now() + 25000;
+          }
+          const paging = latest?.hasMore && latest.battles.length < target;
+          if (!paging && latest?.stats.length > 1 && (latest.battles.length || latest.battleStatus)) {
+            readySince ??= Date.now();
+            if (latest.session || latest.battleStatus || Date.now() - readySince > 3500) break;
+          }
         }
       }
       await new Promise(resolve => setTimeout(resolve, 600));
     }
+    if (garage) throw new Error("Le garage Tomato.gg est indisponible. Réessayez avec Actualiser.");
     if (!latest?.stats.length && !latest?.battles.length && !latest?.battleStatus) {
       throw new Error("Le profil n’a pas pu être lu sur Tomato.gg. Réessayez dans un instant.");
     }
@@ -208,17 +223,18 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     getFavorites().then(players => reply({ players }), () => reply({ error: "Impossible de lire les favoris Tomato.gg. Rouvrez ce menu pour réessayer." }));
     return true;
   }
-  if (message.type !== "readProfile") return;
+  const garage = message.type === "readGarage";
+  if (!garage && message.type !== "readProfile") return;
   const { id, name, region } = message;
   if (!/^\d+$/.test(id) || !["EU", "NA", "ASIA"].includes(region) || typeof name !== "string") return;
-  const url = "https://tomato.gg/stats/" + encodeURIComponent(name) + "-" + id + "/" + region + "?arenaGui=random";
+  const url = "https://tomato.gg/stats/" + encodeURIComponent(name) + "-" + id + "/" + region + (garage ? "?tab=tanks&arenaGui=random" : "?arenaGui=random");
   const target = Number.isSafeInteger(message.target) && message.target > 0 ? message.target : 1;
   const mode = message.mode;
   if (!["WN8", "WNX"].includes(mode)) return;
   const key = url + "#" + mode + "-" + target;
   if (!pending.has(key)) {
-    const task = capture(url, target, mode).then(async data => {
-      await chrome.storage.session.set({ [id + ":" + mode]: data });
+    const task = capture(url, target, mode, garage).then(async data => {
+      if (!garage) await chrome.storage.session.set({ [id + ":" + mode]: data });
       return data;
     }).finally(() => pending.delete(key));
     pending.set(key, task);
