@@ -1,4 +1,5 @@
 const batchSize = 20;
+const search = document.getElementById("garage-search");
 let tanks = [];
 let limit = batchSize;
 let mode = "WN8";
@@ -7,6 +8,10 @@ let descending = true;
 const number = new Intl.NumberFormat("fr-FR");
 const types = { MT: "Moyen", HT: "Lourd", LT: "Léger", "AT-SPG": "Chasseur", TD: "Chasseur", SPG: "Artillerie" };
 const masteryLabels = { 1: "3ᵉ classe", 2: "2ᵉ classe", 3: "1ʳᵉ classe", 4: "As du char" };
+
+function normalizeName(name) {
+  return name.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+}
 
 function numeric(value) {
   return parseFloat(value.replace(/[\s%]/g, "").replace(",", "."));
@@ -46,13 +51,15 @@ function render() {
     } else th.textContent = label;
     header.append(th);
   }
-  const sorted = [...tanks].sort((a, b) => {
+  const query = normalizeName(search.value);
+  const sorted = tanks.filter(tank => normalizeName(tank.name).includes(query)).sort((a, b) => {
     const x = numeric(a[sort]), y = numeric(b[sort]);
     if (Number.isNaN(x) || Number.isNaN(y)) return Number(Number.isNaN(x)) - Number(Number.isNaN(y));
     return descending ? y - x : x - y;
   });
   const body = table.createTBody();
-  for (const tank of sorted.slice(0, limit)) {
+  const visible = query ? sorted : sorted.slice(0, limit);
+  for (const tank of visible) {
     const row = body.insertRow();
     const identity = row.insertCell();
     const name = document.createElement("strong");
@@ -84,13 +91,20 @@ function render() {
     }
   }
   document.getElementById("garage-table").replaceChildren(table);
-  document.getElementById("garage-count").textContent = tanks.length ? Math.min(limit, tanks.length) + " / " + tanks.length + " chars" : "Aucun char disponible.";
-  document.getElementById("garage-more").hidden = limit >= tanks.length;
+  const count = document.getElementById("garage-count");
+  if (query) {
+    count.textContent = visible.length ? visible.length + (visible.length === 1 ? " char trouvé" : " chars trouvés") : "Aucun char ne correspond à cette recherche.";
+  } else {
+    count.textContent = tanks.length ? visible.length + " / " + tanks.length + " chars" : "Aucun char disponible.";
+  }
+  document.getElementById("garage-more").hidden = visible.length >= sorted.length;
 }
 
 export function resetGarage() {
   limit = batchSize;
   tanks = [];
+  search.value = "";
+  search.disabled = true;
   document.getElementById("garage-table").replaceChildren();
   document.getElementById("garage-count").textContent = "";
   document.getElementById("garage-more").hidden = true;
@@ -98,8 +112,11 @@ export function resetGarage() {
 
 export function displayGarage(data, ratingMode) {
   tanks = data.tanks;
+  search.disabled = !tanks.length;
   mode = ratingMode;
   render();
 }
+
+search.addEventListener("input", render);
 
 document.getElementById("garage-more").onclick = () => { limit += batchSize; render(); };

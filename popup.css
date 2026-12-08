@@ -123,3 +123,5 @@ dd { margin: 0; font-size: 15px; font-weight: 650; }
 .garage-grid td span { display: inline-block; }
 #garage-count { margin: 8px 0; color: #b6b3c5; font-size: 12px; }
 #garage-more { width: 100%; }
+
+#garage-search { width: 100%; margin-bottom: 8px; padding: 7px 10px; font: inherit; color: inherit; background: #23232e; border: 1px solid #484453; border-radius: 6px; }
