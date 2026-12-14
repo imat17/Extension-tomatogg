@@ -61,8 +61,11 @@ tbody tr:nth-child(even) { background: #ffffff06; }
 }
 .battle-metrics { display: grid; grid-template-columns: 84px 32px 80px 52px; column-gap: 8px; }
 .battle-metrics dl { display: grid; grid-row: span 2; grid-template-rows: subgrid; align-items: baseline; }
-.battle-assistance { display: block; font-size: 12px; font-weight: 500; white-space: nowrap; }
-.battle-assistance-label { color: #b6b3c5; }
+.battle-metric-icon { width: 14px; height: 14px; object-fit: contain; vertical-align: middle; }
+.battle-damage dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.battle-damage dd { grid-row: 2; }
+.battle-damage-value, .battle-assistance { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+.battle-assistance { font-size: 12px; font-weight: 500; }
 .win { --accent: #99e4c5; --tint: #253f38; }
 .loss { --accent: #f1a4a5; --tint: #482e36; }
 .vehicle-slot { display: grid; place-items: center; height: 52px; overflow: hidden; border-radius: 6px; isolation: isolate; }

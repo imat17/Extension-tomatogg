@@ -57,6 +57,14 @@ function ratingBadge(rating) {
   return badge;
 }
 
+function battleMetricIcon(file, label) {
+  const icon = document.createElement("img");
+  icon.className = "battle-metric-icon";
+  icon.src = "https://tomato.gg/result_icons/" + file + ".webp";
+  icon.alt = icon.title = label;
+  return icon;
+}
+
 function battleCard(battle) {
   const card = element("article", "battle");
   if (battle.result === "Victoire") card.classList.add("win");
@@ -96,14 +104,18 @@ function battleCard(battle) {
     identity.append(mark);
   }
   card.append(vehicle, identity);
-  const damage = element("span", "", battle.damage);
+  const damage = element("span", "");
+  const directDamage = element("span", "battle-damage-value");
+  const damageIcon = battleMetricIcon("damage", "Dégâts");
+  damageIcon.alt = "";
+  directDamage.append(damageIcon, battle.damage);
+  damage.append(directDamage);
   if (battle.assistance && battle.assistance !== "—") {
     const assistance = element("small", "battle-assistance");
-    assistance.title = "Dégâts d’assistance";
-    assistance.append(element("span", "battle-assistance-label", "Assist."), " ", battle.assistance);
+    assistance.append(battleMetricIcon("assist", "Dégâts d’assistance"), battle.assistance);
     damage.append(assistance);
   }
-  const fields = [["Dégâts", damage], ["Frags", battle.frags]];
+  const fields = [["Dégâts", damage, "battle-damage"], ["Frags", battle.frags]];
   const amount = (battle.credits || "").replace(/\s/g, "").replace("−", "-");
   const credits = /^[+-]?\d+$/.test(amount) ? Number(amount) : null;
   const balance = element("span", "", "—");
