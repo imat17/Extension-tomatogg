@@ -3,7 +3,8 @@ import { readGaragePage } from "./garage-source.js";
 // Runs in the isolated world of the temporary profile tab. Read the statistics and vehicle thumbnail shown by the site.
 function readPage(expectedUrl, target, clickedAt, mode) {
   if (location.href !== expectedUrl) return null;
-  const header = document.querySelector('[class*="PlayerStatsHeader__Header"]');
+  const header = document.querySelector("h1")?.parentElement.parentElement;
+  const iconPath = (container, file) => container?.querySelector('img[src$="/' + file + '"]');
   const profileInfo = [];
   const addBadge = (container, label, value, group) => {
     if (!value || !container) return;
@@ -13,8 +14,12 @@ function readPage(expectedUrl, target, clickedAt, mode) {
   };
   const clan = header?.querySelector('a[href*="/clan-stats/"]');
   addBadge(clan?.parentElement, "Clan", clan?.innerText.trim(), "clan");
-  for (const label of ["Personal Rating", "WTR"]) {
-    const badge = header?.querySelector('img[alt="' + label + '"]')?.closest("[data-accent-color]");
+  const ratingsInfo = [
+    ["Personal Rating", iconPath(header, "globalrating.webp")],
+    ["WTR", header?.querySelector('img[src*="/player/rating/"]')]
+  ];
+  for (const [label, image] of ratingsInfo) {
+    const badge = image?.closest('[data-slot="badge"]');
     addBadge(badge, label, badge?.innerText.trim(), "rating");
   }
   const currencies = [
@@ -22,14 +27,15 @@ function readPage(expectedUrl, target, clickedAt, mode) {
     ["money_silver.webp", "Crédits"], ["freeExp.webp", "Expérience libre"]
   ];
   for (const [file, label] of currencies) {
-    const image = header?.querySelector('img[src$="/' + file + '"]');
-    const item = image?.closest('[class*="PlayerInfoElement"]');
+    const item = iconPath(header, file)?.parentElement;
     const amount = item?.innerText.trim();
     if (amount && /^[\d\s.,]+$/.test(amount)) addBadge(item, label, amount, "resource");
   }
-  const overview = document.querySelector('[class*="OverviewTable__Table"] table');
-  const statRows = Array.from(overview?.rows ?? []).filter(row => row.cells[0]?.innerText.trim() !== "Tanks");
-  const currentMode = statRows.find(row => /^WN(?:8|X)$/.test(row.cells[0]?.innerText.trim()))?.cells[0].innerText.trim();
+  const ratingLabel = /^WN(?:8|X)$/;
+  const overview = [...document.querySelectorAll("table")].find(table =>
+    [...table.rows].some(row => ratingLabel.test(row.cells[0]?.textContent.trim())));
+  const statRows = Array.from(overview?.rows ?? []).filter(row => !row.querySelector("td > span.text-link"));
+  const currentMode = statRows.find(row => ratingLabel.test(row.cells[0]?.textContent.trim()))?.cells[0].textContent.trim();
   if (currentMode && currentMode !== mode) {
     document.querySelector('button[value="' + mode.toLowerCase() + '"]')?.click();
     return null;
@@ -37,7 +43,7 @@ function readPage(expectedUrl, target, clickedAt, mode) {
   const stats = statRows.map(row => Array.from(row.cells, cell => cell.innerText.trim()));
   const statStyles = statRows.map(row => Array.from(row.cells, cell => {
     const style = getComputedStyle(cell);
-    const comparison = cell.querySelector('[class*="ComparisonCell"] > span');
+    const comparison = cell.querySelector(":scope > span > span");
     let background = style.backgroundColor;
     for (let parent = cell.parentElement; parent && background === "rgba(0, 0, 0, 0)"; parent = parent.parentElement) {
       background = getComputedStyle(parent).backgroundColor;
@@ -59,71 +65,97 @@ function readPage(expectedUrl, target, clickedAt, mode) {
     const style = getComputedStyle(badge);
     return { label, value: badge.textContent.trim(), background: style.backgroundColor, color: style.color };
   }
-  const sessionBox = document.querySelector('[class*="SessionItem__SessionOverviewContainer"]');
+  const sessionDamage = document.querySelector('.unit > img[src$="/result_icons/damage.webp"]');
+  const sessionMetrics = sessionDamage?.parentElement.parentElement.parentElement;
   let session = null;
-  if (sessionBox) {
-    const title = sessionBox.querySelector(":scope > span > span")?.textContent.trim();
-    const metrics = Array.from(sessionBox.querySelectorAll('[class*="SessionItem__Stat-"]'), stat => {
-      const value = stat.querySelector(".value");
-      const unit = stat.querySelector(".unit");
-      const icon = unit?.querySelector("img")?.alt;
-      const label = { "damage icon": "Dégâts / bat.", "frags icon": "Frags / bat.", "assist icon": "Assist. / bat." }[icon] || unit?.textContent.trim();
-      return { label, value: value?.textContent.trim(), background: value && getComputedStyle(value).backgroundColor };
-    }).filter(metric => metric.label && metric.value);
-    const badges = Array.from(sessionBox.querySelectorAll("[data-accent-color]"), badge => ({
-      label: badge.querySelector("img")?.alt.replace(/^World of Tanks | icon$/g, ""),
-      value: badge.textContent.trim()
-    }));
-    const tanks = Array.from(sessionBox.querySelectorAll('[class*="TankSessionInfoContainer"]'), tank => {
-      const lines = Array.from(tank.children[1]?.children ?? []);
-      const ratingLine = lines.find(line => /WN(?:8|X)/i.test(line.textContent));
-      const rating = readRating(ratingLine);
+  if (sessionMetrics) {
+    const sessionHeader = sessionMetrics.previousElementSibling;
+    const title = sessionHeader?.firstElementChild?.innerText.trim().replace(/\s+/g, " ");
+    const metricLabels = {
+      "damage.webp": "Dégâts / bat.", "frags.webp": "Frags / bat.", "assist.webp": "Assist. / bat."
+    };
+    const metrics = Array.from(sessionMetrics.querySelectorAll(".value"), value => {
+      const unit = value.nextElementSibling;
+      const file = unit?.querySelector("img")?.src.split("/").pop();
       return {
-        name: tank.querySelector("img")?.alt, thumbnail: thumbnailUrl(tank.querySelector("img")), record: tank.firstElementChild?.textContent.trim(),
+        label: metricLabels[file] || unit?.textContent.trim(),
+        value: value.textContent.trim(),
+        background: getComputedStyle(value).backgroundColor
+      };
+    }).filter(metric => metric.label && metric.value);
+    const badgeLabels = { "mark.webp": "MoE", "experience.webp": "XP", "credits.webp": "Crédits" };
+    const badges = Array.from(sessionHeader?.querySelectorAll('[data-slot="badge"]') ?? [], badge => {
+      const file = badge.querySelector("img")?.src.split("/").pop();
+      return { label: badgeLabels[file], value: badge.textContent.trim() };
+    });
+    const tanks = [...sessionMetrics.children].flatMap(tank => {
+      const image = tank.querySelector('img[src*="/encyclopedia/vehicle/"]');
+      if (!image) return [];
+      const lines = [...(tank.children[1]?.children ?? [])];
+      const ratingLine = lines.find(line => /WN(?:8|X)/.test(line.textContent));
+      const rating = readRating(ratingLine);
+      return [{
+        name: image.alt, thumbnail: thumbnailUrl(image), record: tank.firstElementChild?.textContent.trim(),
         rating, figures: lines.filter(line => !rating || line !== ratingLine)
           .map(line => line.innerText.trim().replace(/\s+/g, " "))
-      };
+      }];
     });
     if (title && metrics.length) session = { title, metrics, badges, tanks };
   }
-  const log = document.querySelector('[class*="BattlesLog__BattleLogContainer"]');
-  const rows = log?.querySelectorAll('[class*="BattleRow__BattleRowTop"]') ?? [];
-  const battles = Array.from(rows).map(row => {
-    const text = selector => row.querySelector(selector)?.innerText.trim() || "—";
-    const map = row.querySelector('[class*="ImageSection__MapName"] span');
+
+  const rows = [...document.querySelectorAll("[result]")].filter(row =>
+    iconPath(row, "result_icons/damage.webp"));
+  const log = rows[0]?.parentElement.parentElement;
+  const battles = rows.map(row => {
+    const image = row.querySelector('img[src*="/encyclopedia/vehicle/"]');
+    const vehicle = image?.parentElement;
+    const mapInfo = vehicle?.firstElementChild;
+    const map = mapInfo?.firstElementChild;
     const age = map?.nextElementSibling?.querySelector("span")?.innerText.trim();
-    const scenery = row.querySelector('[class*="ImageSection__MapImage-"]');
+    const scenery = row.querySelector('[style*="--bg-image"]');
     const mapImage = scenery && getComputedStyle(scenery).backgroundImage.match(
       /^url\("(https:\/\/tomato\.gg\/wot\/images\/maps\/stats\/[^"]+)"\)$/
     )?.[1];
     const mapName = Array.from(map?.childNodes ?? []).filter(node => node.nodeType === Node.TEXT_NODE)
       .map(node => node.textContent.trim()).join(" ");
-    const datum = name => row.querySelector('img[alt="' + name + ' icon"]')
-      ?.closest('[class*="DataSection__Datum"]')?.innerText.trim() || "—";
-    const markIcon = row.querySelector('img[src$="/result_icons/mark.webp"]');
-    const mark = markIcon?.parentElement?.innerText.match(/\d+(?:[.,]\d+)?\s*%/)?.[0];
+    const datum = name => iconPath(row, "result_icons/" + name + ".webp")
+      ?.closest(".icon")?.parentElement?.innerText.trim() || "—";
+    const mark = iconPath(row, "result_icons/mark.webp")?.parentElement?.innerText.match(/\d+(?:[.,]\d+)?\s*%/)?.[0];
     const result = { win: "Victoire", loss: "Défaite", lose: "Défaite", draw: "Nul" }[row.getAttribute("result")] || "—";
-    const rating = readRating(row.querySelector('[class*="DataSection__LastCol"]'));
+    const scoreLabel = [...row.querySelectorAll("div")].find(node =>
+      !node.childElementCount && ratingLabel.test(node.textContent.trim()));
+    const tankName = vehicle?.lastElementChild;
     return {
-      tank: text('[class*="ImageSection__TankName"]'), map: mapName || "—", age, result,
-      damage: datum("damage"), frags: datum("frags"), credits: datum("credits"), mapImage: mapImage || "",
-      tier: text('[class*="tableComponents__Tier"]'),
-      rating, mark,
-      thumbnail: thumbnailUrl(row.querySelector('img[alt="tank name"]'))
+      tank: tankName?.innerText.trim() || "—", map: mapName || "—", age, result,
+      damage: datum("damage"), assistance: datum("assist"), frags: datum("frags"),
+      credits: datum("credits"), mapImage: mapImage || "",
+      tier: tankName?.previousElementSibling?.innerText.trim() || "—",
+      rating: readRating(scoreLabel?.parentElement), mark, thumbnail: thumbnailUrl(image)
     };
   });
-  const more = Array.from(log?.querySelectorAll("button") ?? []).find(button => /load more battles/i.test(button.textContent));
+  const more = log?.querySelector(':scope > button[data-slot="button"]');
   const advance = more && !more.disabled && battles.length > 0 && battles.length < target && battles.length !== clickedAt;
   if (advance) more.click();
   const pageText = document.body?.innerText || "";
   let battleStatus = "";
-  if (/battles are hidden/i.test(pageText)) battleStatus = "Ce joueur a masqué ses batailles.";
-  else if (/example battle/i.test(pageText) && !battles.length) battleStatus = "Aucune bataille réelle affichée sur ce profil.";
-  else if (/no battles (found|available|to display)/i.test(log?.innerText || "")) battleStatus = "Aucune bataille aléatoire affichée.";
+  if (/battles are hidden|batailles (sont )?masquées/i.test(pageText)) battleStatus = "Ce joueur a masqué ses batailles.";
+  else if (/example battle|exemple de bataille/i.test(pageText) && !battles.length) battleStatus = "Aucune bataille réelle affichée sur ce profil.";
+  else if (/no (random )?battles (found|available|to display)|aucune bataille aléatoire/i.test(pageText)) battleStatus = "Aucune bataille aléatoire affichée.";
   const ratings = [...battles.map(battle => battle.rating), ...(session?.tanks ?? []).map(tank => tank.rating)];
   if (ratings.some(rating => rating && rating.label !== mode) ||
       session?.metrics.some(metric => /^WN(?:8|X)$/.test(metric.label) && metric.label !== mode)) return null;
   return { profileInfo, stats, statStyles, session, battles, battleStatus, hasMore: Boolean(more), advanced: Boolean(advance) };
+}
+
+function isProfilePage(candidate, expected) {
+  if (!candidate) return false;
+  const actual = new URL(candidate);
+  const target = new URL(expected);
+  const path = actual.pathname.replace(/^\/[a-z]{2}(?:-[a-z]{2})?(?=\/stats\/)/i, "");
+  if (actual.origin !== target.origin || path !== target.pathname) return false;
+  if (actual.searchParams.get("tab") !== target.searchParams.get("tab")) return false;
+  const arena = actual.searchParams.get("arenaGui");
+  return !arena || arena === target.searchParams.get("arenaGui");
 }
 
 const pending = new Map();
@@ -134,23 +166,39 @@ async function capture(url, target, mode, garageKey) {
   try {
     let clickedAt = -1;
     let page = 1;
+    let pageMismatchSince;
+    let garageRestarts = 0;
     const tanks = [];
     let until = Date.now() + 25000;
     while (Date.now() < until) {
       const current = await chrome.tabs.get(tab.id);
-      if (current.url === url) {
+      if (isProfilePage(current.url, url)) {
         if (garageKey) {
-          const [frame] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readGaragePage, args: [url, mode, page] });
-          if (frame.result) {
-            tanks.push(...frame.result.tanks);
-            if (!frame.result.more) return { tanks, time: Date.now() };
+          const [frame] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readGaragePage, args: [current.url, mode, page] });
+          const result = frame?.result;
+          if (result?.page === page) {
+            pageMismatchSince = undefined;
+            tanks.push(...result.tanks);
+            if (!result.more) return { tanks, time: Date.now() };
             chrome.runtime.sendMessage({ type: "garageProgress", key: garageKey, tanks }).catch(() => {});
             page++;
             until = Date.now() + 25000;
             continue;
           }
+          if (result && page > 1) {
+            // Tomato.gg can reset its pagination while the table is being loaded.
+            pageMismatchSince ??= Date.now();
+            if (Date.now() - pageMismatchSince >= 750 && garageRestarts < 2) {
+              page = 1;
+              tanks.length = 0;
+              pageMismatchSince = undefined;
+              garageRestarts++;
+            }
+          } else {
+            pageMismatchSince = undefined;
+          }
         } else {
-          const [frame] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readPage, args: [url, target, clickedAt, mode] });
+          const [frame] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readPage, args: [current.url, target, clickedAt, mode] });
           latest = frame?.result;
           if (latest?.advanced) {
             clickedAt = latest.battles.length;
@@ -175,8 +223,8 @@ async function capture(url, target, mode, garageKey) {
     return { ...latest, time: Date.now() };
   } finally {
     const current = await chrome.tabs.get(tab.id).catch(() => null);
-    if (current && !current.active && (!current.url || current.url === url) &&
-        (!current.pendingUrl || current.pendingUrl === url)) await chrome.tabs.remove(tab.id);
+    if (current && !current.active && (!current.url || isProfilePage(current.url, url)) &&
+        (!current.pendingUrl || isProfilePage(current.pendingUrl, url))) await chrome.tabs.remove(tab.id);
   }
 }
 

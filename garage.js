@@ -2,12 +2,14 @@ const batchSize = 20;
 const search = document.getElementById("garage-search");
 const tierFilter = document.getElementById("garage-tier");
 const typeFilter = document.getElementById("garage-type");
+const clearFilters = document.getElementById("garage-clear-filters");
 const classIcons = { Moyen: "MT", Lourd: "HT", Léger: "LT", Chasseur: "TD", Artillerie: "SPG" };
 let tanks = [];
 let limit = batchSize;
 let mode = "WN8";
 let sort = "battles";
 let descending = true;
+let searchStatus = "ready";
 const number = new Intl.NumberFormat("fr-FR");
 const types = { MT: "Moyen", HT: "Lourd", LT: "Léger", "AT-SPG": "Chasseur", TD: "Chasseur", SPG: "Artillerie" };
 const masteryLabels = { 1: "3ᵉ classe", 2: "2ᵉ classe", 3: "1ʳᵉ classe", 4: "As du char" };
@@ -56,8 +58,8 @@ function render() {
   }
   const query = normalizeName(search.value);
   const filtered = Boolean(query || tierFilter.dataset.selected || typeFilter.dataset.selected);
-  const sorted = tanks.filter(tank =>
-    normalizeName(tank.name).includes(query) &&
+  const nameMatches = query ? tanks.filter(tank => normalizeName(tank.name).includes(query)) : tanks;
+  const sorted = nameMatches.filter(tank =>
     (!tierFilter.dataset.selected || tank.tier === tierFilter.dataset.selected) &&
     (!typeFilter.dataset.selected || (types[tank.type] || tank.type) === typeFilter.dataset.selected)
   ).sort((a, b) => {
@@ -100,10 +102,23 @@ function render() {
   }
   document.getElementById("garage-table").replaceChildren(table);
   const count = document.getElementById("garage-count");
+  const hiddenByFilters = Boolean(query && !visible.length && nameMatches.length);
+  clearFilters.hidden = !hiddenByFilters;
   if (filtered) {
-    count.textContent = visible.length ? visible.length + (visible.length === 1 ? " char trouvé" : " chars trouvés") : "Aucun char ne correspond à ces critères.";
+    if (visible.length) {
+      count.textContent = visible.length + (visible.length === 1 ? " char trouvé" : " chars trouvés");
+    } else if (hiddenByFilters) {
+      count.textContent = "Les filtres de rang ou de type masquent les chars qui correspondent à ce nom.";
+    } else if (searchStatus === "loading") {
+      count.textContent = "Recherche en cours dans le garage…";
+    } else if (searchStatus === "incomplete") {
+      count.textContent = "Aucun résultat dans les données disponibles. Actualisez le garage pour réessayer.";
+    } else {
+      count.textContent = "Aucun char ne correspond à ces critères.";
+    }
   } else {
     count.textContent = tanks.length ? visible.length + " / " + tanks.length + " chars" : "Aucun char disponible.";
+    if (searchStatus === "incomplete") count.append(" · Lecture incomplète");
   }
   document.getElementById("garage-more").hidden = visible.length >= sorted.length;
 }
@@ -111,6 +126,7 @@ function render() {
 export function resetGarage() {
   limit = batchSize;
   tanks = [];
+  searchStatus = "ready";
   search.value = "";
   search.disabled = true;
   for (const group of [tierFilter, typeFilter]) {
@@ -119,7 +135,14 @@ export function resetGarage() {
   }
   document.getElementById("garage-table").replaceChildren();
   document.getElementById("garage-count").textContent = "";
+  clearFilters.hidden = true;
   document.getElementById("garage-more").hidden = true;
+}
+
+export function setGarageSearchStatus(status) {
+  if (searchStatus === status) return;
+  searchStatus = status;
+  if (document.getElementById("garage-table").hasChildNodes()) render();
 }
 
 function updateButtons(group, values) {
@@ -158,5 +181,14 @@ export function displayGarage(data, ratingMode) {
 }
 
 search.addEventListener("input", render);
+
+clearFilters.onclick = () => {
+  for (const group of [tierFilter, typeFilter]) {
+    group.dataset.selected = "";
+    for (const button of group.children) button.setAttribute("aria-pressed", "false");
+  }
+  search.focus();
+  render();
+};
 
 document.getElementById("garage-more").onclick = () => { limit += batchSize; render(); };

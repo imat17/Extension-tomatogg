@@ -1,4 +1,4 @@
-import { resetGarage, displayGarage } from "./garage.js";
+import { resetGarage, displayGarage, setGarageSearchStatus } from "./garage.js";
 
 const el = id => document.getElementById(id);
 const fallback = { id: "583035530", name: "Jeez_Us17", server: "eu" };
@@ -96,7 +96,14 @@ function battleCard(battle) {
     identity.append(mark);
   }
   card.append(vehicle, identity);
-  const fields = [["Dégâts", battle.damage], ["Frags", battle.frags]];
+  const damage = element("span", "", battle.damage);
+  if (battle.assistance && battle.assistance !== "—") {
+    const assistance = element("small", "battle-assistance");
+    assistance.title = "Dégâts d’assistance";
+    assistance.append(element("span", "battle-assistance-label", "Assist."), " ", battle.assistance);
+    damage.append(assistance);
+  }
+  const fields = [["Dégâts", damage], ["Frags", battle.frags]];
   const amount = (battle.credits || "").replace(/\s/g, "").replace("−", "-");
   const credits = /^[+-]?\d+$/.test(amount) ? Number(amount) : null;
   const balance = element("span", "", "—");
@@ -267,6 +274,7 @@ async function loadProfile({ force = false, target = 1, requestedMode = mode } =
   partialKey = null;
   const mounted = garage && renderedGarage?.key === key ? renderedGarage : null;
   if (mounted?.time && !force && Date.now() - mounted.time < garageFreshness) {
+    setGarageSearchStatus("ready");
     el("status").textContent = "Relevé le " + new Date(mounted.time).toLocaleString("fr-FR");
     el("garage-progress").hidden = true;
     updateSwitch(false);
@@ -279,17 +287,20 @@ async function loadProfile({ force = false, target = 1, requestedMode = mode } =
   updatePicker();
   el("garage-progress").hidden = true;
   el("garage-progress").textContent = "Chargement du garage…";
+  let garageSearchStatus = "ready";
   try {
     const storage = garage ? chrome.storage.local : chrome.storage.session;
     const cached = (await storage.get(key))[key];
     if (request !== requestNumber) return;
+    const needsRefresh = !cached || force || Date.now() - cached.time >= (garage ? garageFreshness : 60000);
+    if (garage && needsRefresh) setGarageSearchStatus("loading");
     if (cached) {
       mode = requestedMode;
       if (!mounted || mounted.time !== cached.time) showData(cached, mode, key);
       else el("status").textContent = "Relevé le " + new Date(cached.time).toLocaleString("fr-FR");
       updateSwitch(true);
     }
-    if (!cached || force || Date.now() - cached.time >= (garage ? garageFreshness : 60000)) {
+    if (needsRefresh) {
       if (garage) {
         el("garage-progress").hidden = false;
         if (cached) el("garage-progress").textContent = "Actualisation du garage…";
@@ -305,11 +316,12 @@ async function loadProfile({ force = false, target = 1, requestedMode = mode } =
   } catch (error) {
     if (request === requestNumber) {
       el("status").textContent = error.message;
-      if (partialKey && el("garage-table").hasChildNodes()) el("garage-count").append(" · Lecture incomplète");
+      if (garage) garageSearchStatus = "incomplete";
     }
   } finally {
     if (request === requestNumber) {
       partialKey = null;
+      if (garage) setGarageSearchStatus(garageSearchStatus);
       el("garage-progress").hidden = true;
       updateSwitch(false);
       el("refresh").disabled = el("more").disabled = false;
